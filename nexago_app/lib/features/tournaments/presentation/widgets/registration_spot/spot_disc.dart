@@ -17,6 +17,7 @@ class SpotDisc extends StatelessWidget {
     required this.size,
     this.isLitFromRight = false,
     this.light = AppColors.brand,
+    this.lightFrom = fromRight,
     this.hasEntrance = true,
     this.isFlat = false,
   });
@@ -29,6 +30,11 @@ class SpotDisc extends StatelessWidget {
 
   /// A cor dessa luz.
   final Color light;
+
+  /// De onde ela bate, contado do meio do disco.
+  final Alignment lightFrom;
+
+  static const Alignment fromRight = Alignment(1.15, 0.03);
 
   /// O disco pousa ao aparecer. Sem isto ele já nasce no lugar.
   final bool hasEntrance;
@@ -53,7 +59,11 @@ class SpotDisc extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             Positioned.fill(
-              child: _Reflection(isLit: isLitFromRight, color: light),
+              child: _Reflection(
+                isLit: isLitFromRight,
+                color: light,
+                from: lightFrom,
+              ),
             ),
             CustomPaint(
               painter: const _FacePainter(),
@@ -109,10 +119,15 @@ class SpotDisc extends StatelessWidget {
 
 /// A luz do lugar aceso na borda do disco.
 class _Reflection extends StatelessWidget {
-  const _Reflection({required this.isLit, required this.color});
+  const _Reflection({
+    required this.isLit,
+    required this.color,
+    required this.from,
+  });
 
   final bool isLit;
   final Color color;
+  final Alignment from;
 
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
@@ -122,7 +137,7 @@ class _Reflection extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(
-          center: const Alignment(1.15, 0.03),
+          center: from,
           radius: 0.62,
           colors: [color.withValues(alpha: 0.95), color.withValues(alpha: 0)],
         ),

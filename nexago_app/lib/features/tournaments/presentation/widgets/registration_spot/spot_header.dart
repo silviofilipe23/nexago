@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../friendly_match/presentation/widgets/hub_ticket/ticket_balanced_text.dart';
 import '../../../domain/registration_terms_copy.dart';
+import '../../../domain/tournament_cover_art.dart';
 import 'spot_atoms.dart';
 import 'spot_glyph.dart';
 import 'spot_look.dart';
@@ -31,6 +32,11 @@ class SpotHeader extends StatelessWidget {
     required this.onBack,
     this.step,
     this.exit = SpotHeaderExit.back,
+    this.backLabel = 'Voltar',
+    this.detailsColor,
+    this.onCover,
+    this.coverLabel = '',
+    this.hasSportArt = false,
   });
 
   final String name;
@@ -47,6 +53,23 @@ class SpotHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final SpotHeaderExit exit;
 
+  /// O que o leitor de tela diz da seta.
+  final String backLabel;
+
+  /// Põe [details] em destaque, nesta cor.
+  final Color? detailsColor;
+
+  /// A capa abre alguma coisa; [coverLabel] diz o quê.
+  final VoidCallback? onCover;
+  final String coverLabel;
+
+  /// Sem capa do organizador, mostra a arte do esporte no lugar dela.
+  final bool hasSportArt;
+
+  bool get _hasCover =>
+      cover.hasPhoto ||
+      (hasSportArt && TournamentCoverArt.assetFor(cover.sport) != null);
+
   /// Acima disso o nome vai em corpo menor, com a etapa na linha de baixo.
   static const int _longName = 40;
   static const double _gap = 12;
@@ -60,7 +83,7 @@ class SpotHeader extends StatelessWidget {
           isShown: exit != SpotHeaderExit.none,
           child: exit == SpotHeaderExit.back
               ? _ExitButton(
-                  label: 'Voltar',
+                  label: backLabel,
                   glyph: SpotGlyph.back,
                   onTap: onBack,
                 )
@@ -90,7 +113,15 @@ class SpotHeader extends StatelessWidget {
                         ),
                       if (step != null && details.isNotEmpty)
                         const TextSpan(text: ' · '),
-                      TextSpan(text: details),
+                      TextSpan(
+                        text: details,
+                        style: detailsColor == null
+                            ? null
+                            : TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: detailsColor,
+                              ),
+                      ),
                     ],
                   ),
                   maxLines: 2,
@@ -100,9 +131,18 @@ class SpotHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (cover.hasPhoto) ...[
+        if (_hasCover) ...[
           const SizedBox(width: _gap),
-          ExcludeSemantics(child: SpotCoverThumb(cover: cover)),
+          if (onCover == null)
+            ExcludeSemantics(child: SpotCoverThumb(cover: cover))
+          else
+            SpotPressable(
+              key: const Key('spot-cover'),
+              label: coverLabel,
+              onTap: onCover,
+              radius: SpotCoverThumb.radius,
+              child: SpotCoverThumb(cover: cover),
+            ),
         ],
       ],
     );
@@ -117,7 +157,7 @@ class SpotHeader extends StatelessWidget {
       width:
           width -
           (exit == SpotHeaderExit.none ? _ExitSlot.collapsed : side) -
-          (cover.hasPhoto ? side : 0),
+          (_hasCover ? side : 0),
       style: SpotText.sora(
         isLong ? 13.5 : 15,
         color: palette.text,

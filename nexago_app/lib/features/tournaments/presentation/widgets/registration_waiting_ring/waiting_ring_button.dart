@@ -16,6 +16,15 @@ enum WaitingRingButtonKind {
 
   /// Tenta outra vez.
   solid,
+
+  /// A ação da tela.
+  accent,
+
+  /// A ação que ainda espera alguma coisa. Segue tocável, para dizer o quê.
+  muted,
+
+  /// Desfaz, sem ser o botão mais forte dos dois.
+  dangerTint,
 }
 
 /// Um dos botões dentro da vaga.
@@ -26,6 +35,9 @@ class WaitingRingButton extends StatelessWidget {
     required this.kind,
     required this.onTap,
     this.isBusy = false,
+    this.height = _height,
+    this.radius = _radius,
+    this.textSize = _textSize,
   });
 
   final String label;
@@ -36,9 +48,13 @@ class WaitingRingButton extends StatelessWidget {
 
   /// O arco gira aqui dentro; o botão não apaga.
   final bool isBusy;
+  final double height;
+  final double radius;
+  final double textSize;
 
   static const double _radius = 20;
   static const double _height = 52;
+  static const double _textSize = 15;
 
   @override
   Widget build(BuildContext context) {
@@ -49,19 +65,23 @@ class WaitingRingButton extends StatelessWidget {
       child: SpotPressable(
         label: label,
         onTap: onTap,
-        radius: _radius,
+        radius: radius,
         child: Container(
-          constraints: const BoxConstraints(minHeight: _height),
+          constraints: BoxConstraints(minHeight: height),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          foregroundDecoration: kind == WaitingRingButtonKind.quiet
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(_radius),
-                  border: Border.all(color: palette.glassEdge),
-                )
-              : null,
+          foregroundDecoration: switch (_edge(palette)) {
+            final edge? => BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: edge,
+            ),
+            null => null,
+          },
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(_radius),
+            borderRadius: BorderRadius.circular(radius),
             gradient: _fill(palette),
+            boxShadow: kind == WaitingRingButtonKind.accent
+                ? WaitingRingLook.accentGlow
+                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -73,7 +93,7 @@ class WaitingRingButton extends StatelessWidget {
                 child: PartnerSeatFitText(
                   label,
                   style: SpotText.sora(
-                    15,
+                    textSize,
                     weight: kind == WaitingRingButtonKind.quiet
                         ? FontWeight.w700
                         : FontWeight.w800,
@@ -90,11 +110,24 @@ class WaitingRingButton extends StatelessWidget {
     );
   }
 
+  Border? _edge(SpotPalette palette) => switch (kind) {
+    WaitingRingButtonKind.quiet ||
+    WaitingRingButtonKind.muted => Border.all(color: palette.glassEdge),
+    WaitingRingButtonKind.dangerTint => Border.all(
+      color: palette.error.withValues(alpha: 0.55),
+      width: 1.5,
+    ),
+    _ => null,
+  };
+
   Color _ink(SpotPalette palette) => switch (kind) {
     WaitingRingButtonKind.quiet => palette.text,
     WaitingRingButtonKind.danger => WaitingRingLook.onDanger,
     WaitingRingButtonKind.solid =>
       palette.isDark ? SpotLook.ink : AppColors.white,
+    WaitingRingButtonKind.accent => SpotLook.ink,
+    WaitingRingButtonKind.muted => palette.support,
+    WaitingRingButtonKind.dangerTint => palette.error,
   };
 
   LinearGradient _fill(SpotPalette palette) => switch (kind) {
@@ -103,6 +136,12 @@ class WaitingRingButton extends StatelessWidget {
     WaitingRingButtonKind.solid => SpotPalette.down([
       palette.text,
       palette.text,
+    ]),
+    WaitingRingButtonKind.accent => PartnerSeatLook.action,
+    WaitingRingButtonKind.muted => SpotPalette.down(palette.plate),
+    WaitingRingButtonKind.dangerTint => SpotPalette.down([
+      palette.error.withValues(alpha: 0.12),
+      palette.error.withValues(alpha: 0.12),
     ]),
   };
 }

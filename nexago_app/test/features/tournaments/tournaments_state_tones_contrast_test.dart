@@ -72,12 +72,15 @@ import 'package:nexago_app/features/tournaments/presentation/tournament_substitu
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_success_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
 import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
+import 'package:nexago_app/features/tournaments/domain/partner_invite_seat/partner_invite_copy.dart';
+import 'package:nexago_app/features/tournaments/domain/partner_invite_seat/partner_invite_scene.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/discovery_spotlight/spotlight_row_tile.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/bracket_match_node.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/follow_match_button.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/match_card_symmetric_parts.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_rows.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments_home_section.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/partner_invite_seat/partner_invite_info.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_invitee_invites_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_inviter_invites_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/registration_spot_view.dart';
@@ -97,7 +100,6 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_discovery_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_match_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_match_live_badge.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_partner_invite/partner_invite_hero_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/registration_payment_method_picker.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_category_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_payment_step.dart';
@@ -1422,18 +1424,28 @@ final _screens = <_Screen>[
     [Icons.schedule_rounded],
   ),
   _Screen(
-    'Convite de dupla: herói',
+    'Convite de dupla: perfil incompleto',
     (tester, theme) => _pumpPiece(
       tester,
       theme,
-      const PartnerInviteHeroCard(
-        inviterName: 'Bia Lima',
-        inviterInitials: 'BL',
-        inviteeInitials: 'EM',
+      PartnerInviteShare(
+        scene: PartnerInviteScene(
+          stage: PartnerInviteStage.invite,
+          copy: PartnerInviteCopy.of(
+            _invite(),
+            tournament: null,
+            category: null,
+          ),
+          time: WaitingRingTime.ofInvite(_invite(), DateTime.now()),
+          inviter: const RegistrationSpotSeat(name: 'Bia', initials: 'BL'),
+          invitee: const RegistrationSpotSeat(name: 'Eva', initials: 'EM'),
+          missing: const ['CPF'],
+          profileLabel: 'Completar perfil',
+        ),
       ),
     ),
-    find.byType(PartnerInviteHeroCard),
-    ['CONFIRMADO'],
+    find.byType(PartnerInviteShare),
+    ['Falta no seu perfil'],
   ),
   _Screen(
     'Liga: circuito cancelado',

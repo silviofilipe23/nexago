@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 /// O que rola some antes do pé e, com a tela rolada, antes do cabeçalho. Nas
 /// outras bordas nada é cortado: a luz e o disco puxado saem da vaga.
 class WaitingRingWindow extends StatefulWidget {
-  const WaitingRingWindow({super.key, required this.child});
+  const WaitingRingWindow({super.key, required this.child, this.controller});
 
   final Widget child;
+
+  /// Para quem precisa levar a janela de volta ao topo.
+  final ScrollController? controller;
 
   /// O respiro no fim do conteúdo, do tamanho do esmaecer: com a tela rolada
   /// até o fim nada fica apagado.
@@ -18,11 +21,12 @@ class WaitingRingWindow extends StatefulWidget {
 }
 
 class _WaitingRingWindowState extends State<WaitingRingWindow> {
-  final _scroll = ScrollController();
+  final _own = ScrollController();
+  ScrollController get _scroll => widget.controller ?? _own;
 
   @override
   void dispose() {
-    _scroll.dispose();
+    _own.dispose();
     super.dispose();
   }
 

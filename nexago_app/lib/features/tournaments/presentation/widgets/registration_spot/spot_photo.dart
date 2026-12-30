@@ -88,7 +88,7 @@ class SpotCoverThumb extends StatelessWidget {
   final SpotCover cover;
 
   static const double _size = 44;
-  static const double _radius = 12;
+  static const double radius = 12;
   static const int cacheWidth = 160;
 
   @override
@@ -96,11 +96,11 @@ class SpotCoverThumb extends StatelessWidget {
     width: _size,
     height: _size,
     foregroundDecoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(_radius),
+      borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: const Color(0x29FFFFFF)),
     ),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(_radius),
+      borderRadius: BorderRadius.circular(radius),
       child: TournamentCoverImage(
         coverUrl: cover.url,
         sport: cover.sport,

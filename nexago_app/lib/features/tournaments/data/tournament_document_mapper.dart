@@ -158,6 +158,7 @@ abstract final class TournamentDocumentMapper {
       requireFormedPair: data['requireFormedPair'] == true,
       enrolledTeamsVisible: data['enrolledTeamsVisible'] != false,
       registrationHoldMinutes: _registrationHoldMinutes(data),
+      registrationHoldEnabled: data['registrationHoldEnabled'] != false,
       liveStream: TournamentLiveStream.fromTournamentData(data),
     );
   }

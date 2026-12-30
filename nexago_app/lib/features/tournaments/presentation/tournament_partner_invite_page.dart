@@ -1,43 +1,50 @@
 import 'dart:async';
-import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 
 import 'package:flutter/material.dart';
-import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/deep_link/deep_link_providers.dart';
+import '../../../core/profiles/app_user_profile.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/ui/app_snackbar.dart';
 import '../../athlete/domain/athlete_display_name.dart';
+import '../../athlete/domain/athlete_profile.dart';
 import '../../athlete/domain/athlete_profile_providers.dart';
 import '../../athlete/domain/tournament_access_providers.dart';
-import '../../athlete/presentation/widgets/tournament_access_banner.dart';
-import '../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import '../../../core/ui/app_snackbar.dart';
-import '../../../core/ui/feedback/feedback_page.dart';
-import '../../../core/ui/feedback/show_feedback_page.dart';
 import '../data/tournament_partner_invite_service.dart';
 import '../domain/category_level_eligibility.dart';
+import '../domain/partner_invite_seat/partner_invite_copy.dart';
+import '../domain/partner_invite_seat/partner_invite_ending.dart';
+import '../domain/partner_invite_seat/partner_invite_scene.dart';
+import '../domain/registration_spot/registration_spot.dart';
+import '../domain/registration_spot/registration_spot_providers.dart';
+import '../domain/registration_waiting_ring/waiting_ring_time.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_discovery_models.dart';
 import '../domain/tournament_discovery_providers.dart';
 import '../domain/tournament_partner_invite.dart';
 import '../domain/tournament_partner_invite_providers.dart';
-import '../domain/tournament_partner_invite_ui_logic.dart';
 import '../domain/tournament_registration_logic.dart';
+import '../domain/tournament_registration_providers.dart';
 import '../domain/tournament_uniform_selection.dart';
-import 'widgets/tournament_partner_invite/partner_invite_bottom_actions.dart';
+import 'widgets/partner_invite_seat/partner_invite_shell.dart';
+import 'widgets/partner_invite_seat/partner_invite_uniform_step.dart';
+import 'widgets/partner_invite_seat/partner_invite_view.dart';
 import 'widgets/tournament_partner_invite_error_feedback.dart';
-import 'widgets/tournament_partner_invite/partner_invite_hero_card.dart';
-import 'widgets/tournament_partner_invite/partner_invite_metrics_row.dart';
-import 'widgets/lgpd_consent_sheet.dart';
-import 'widgets/tournament_partner_invite/partner_invite_tournament_card.dart';
 import 'widgets/tournament_registration/level_confirmation_sheet.dart';
-import 'widgets/tournament_registration/tournament_registration_uniform_step.dart';
 
-enum _PartnerInviteWizardStep { confirm, uniform }
+/// Onde a resposta está, antes de ela sair do aparelho.
+enum _Step { invite, uniform, term, refusing }
+
+/// O convite e o que ele abre. Torneio e categoria podem faltar: a tela segue
+/// sem inventar valor.
+typedef _Subject = ({
+  TournamentPartnerInvite invite,
+  TournamentDetail? tournament,
+  TournamentCategoryOffer? category,
+});
 
 class TournamentPartnerInvitePage extends ConsumerStatefulWidget {
   const TournamentPartnerInvitePage({super.key, required this.inviteId});
@@ -51,9 +58,27 @@ class TournamentPartnerInvitePage extends ConsumerStatefulWidget {
 
 class _TournamentPartnerInvitePageState
     extends ConsumerState<TournamentPartnerInvitePage> {
-  _PartnerInviteWizardStep _wizardStep = _PartnerInviteWizardStep.confirm;
+  _Step _step = _Step.invite;
+
+  /// A confirmação do nível, entre o termo e o aceite.
+  bool _confirming = false;
   bool _accepting = false;
   bool _declining = false;
+  bool _declined = false;
+
+  /// O aceite que voltou do servidor.
+  TournamentPartnerInviteAcceptResult? _joined;
+
+  /// O convite como estava quando a resposta saiu. Enquanto ela viaja, e
+  /// depois do aceite ou da recusa, a tela desenha este e não o stream: ele
+  /// vira `accepted` antes de a callable responder, e a dupla formada seria
+  /// trocada por "Convite já aceito".
+  _Subject? _answered;
+
+  PartnerInviteError? _error;
+  bool _termChecked = false;
+  bool _termAsked = false;
+
   /// Aceite do termo de uso de imagem/LGPD já confirmado nesta tela.
   bool _lgpdAccepted = false;
   TournamentUniformSelection _inviteeUniform = const TournamentUniformSelection(
@@ -61,6 +86,9 @@ class _TournamentPartnerInvitePageState
     jerseyNumber: 10,
     sizeShorts: 'M',
   );
+
+  /// Voltar ao convite não pode apagar o uniforme já escolhido.
+  bool _isUniformReady = false;
   bool _inviteRememberedForOnboarding = false;
 
   /// `markSubstitutionInviteViewed` só pode ser chamado UMA vez por sessão de
@@ -68,9 +96,21 @@ class _TournamentPartnerInvitePageState
   /// (Task 6), não algo pra regravar a cada rebuild do `watchInvite`.
   bool _viewedMarked = false;
 
+  /// O tempo que resta anda sozinho: a tela redesenha a cada [_tickEvery], na
+  /// hora exata em que o convite vence e ao voltar do segundo plano.
+  static const _tickEvery = Duration(minutes: 1);
+  static const _tickToPay = Duration(seconds: 10);
+  Timer? _tick;
+  DateTime? _expiresAt;
+  late final AppLifecycleListener _lifecycle;
+
+  bool get _isBusy => _confirming || _accepting || _declining;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _redraw);
+    _armTick();
     // Cadastro inicial incompleto: o banner manda pro onboarding, e o fim do
     // onboarding retoma o deep link pendente — sem isto o atleta concluía o
     // cadastro e caía na home, perdendo o convite de novo.
@@ -95,6 +135,35 @@ class _TournamentPartnerInvitePageState
         });
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  DateTime _now() => ref.read(registrationSpotClockProvider)();
+
+  void _redraw() {
+    if (!mounted) return;
+    setState(() {});
+    _armTick();
+  }
+
+  void _armTick() {
+    _tick?.cancel();
+    var next = _joined == null ? _tickEvery : _tickToPay;
+    final left = _expiresAt?.difference(_now());
+    if (left != null && left > Duration.zero && left < next) next = left;
+    _tick = Timer(next, _redraw);
+  }
+
+  void _followDeadline(TournamentPartnerInvite? invite) {
+    if (invite == null || invite.expiresAt == _expiresAt) return;
+    _expiresAt = invite.expiresAt;
+    _armTick();
   }
 
   TournamentCategoryOffer? _categoryForInvite(
@@ -185,114 +254,30 @@ class _TournamentPartnerInvitePageState
     return true;
   }
 
-  Future<void> _acceptInvite({
-    required TournamentPartnerInvite invite,
-    TournamentCategoryOffer? category,
-  }) async {
-    if (_accepting) return;
-
+  void _accept(_Subject subject) {
+    if (_isBusy) return;
     if (!ref.read(tournamentAccessStateProvider).canAccess) {
       _showProfileAccessBlocked();
       return;
     }
-
-    // Termo de uso de imagem/LGPD obrigatório antes de formar a dupla.
-    if (!_lgpdAccepted) {
-      final accepted = await showLgpdConsentSheet(context);
-      if (!accepted || !mounted) return;
-      setState(() => _lgpdAccepted = true);
-    }
-
-    // Aceitar um convite é, para quem convidou, uma das duas formas de
-    // ativar a inscrição (a outra é `_registerSolo` na tela de inscrição) —
-    // `acceptTournamentPartnerInvite` é nomeada no trigger de backend
-    // (`tournament-level-lock.ts`) como caminho que trava `levelLocked` na
-    // 1ª inscrição ATIVA do esporte. Sem este gate aqui, quem entra numa
-    // dupla via convite nunca via o último aviso (achado do review, C1).
-    if (!await _ensureLevelConfirmed(invite.tournamentId)) return;
-
-    setState(() => _accepting = true);
-
-    try {
-      final uid = ref.read(authProvider).valueOrNull?.uid;
-      if (uid == null || uid.isEmpty) {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          'Faça login para aceitar o convite.',
-          isError: true,
-        );
-        return;
-      }
-
-      final result = await ref
-          .read(tournamentPartnerInviteServiceProvider)
-          .acceptInvite(
-            widget.inviteId,
-            inviteeUniform:
-                category != null && categoryRequiresUniform(category)
-                ? _inviteeUniform
-                : null,
-            lgpdAccepted: true,
-          );
-
-      if (!mounted) return;
-      await pushSuccessFeedback(
-        context,
-        title: 'Convite aceito!',
-        description: 'Sua dupla está formada. Conclua o pagamento da inscrição.',
-        primaryAction: FeedbackAction(
-          label: 'Continuar inscrição',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      );
-      if (!mounted) return;
-
-      context.goNamed(
-        AppRouteNames.tournamentRegistration,
-        pathParameters: {'tournamentId': result.tournamentId},
-        queryParameters: {
-          'registrationId': result.registrationId,
-          'categoryId': result.categoryId,
-          'inviteId': widget.inviteId,
-          'step': 'waiting',
-        },
-      );
-    } on TournamentPartnerInviteException catch (e) {
-      if (!mounted) return;
-      await showTournamentPartnerInviteError(context, e);
-    } catch (_) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        'Não foi possível aceitar o convite.',
-        isError: true,
-      );
-    } finally {
-      if (mounted) setState(() => _accepting = false);
-    }
-  }
-
-  void _onContinueFromConfirm({
-    required TournamentPartnerInvite invite,
-    required TournamentCategoryOffer? category,
-  }) {
-    if (!ref.read(tournamentAccessStateProvider).canAccess) {
-      _showProfileAccessBlocked();
+    // Já leu o termo e escolheu o uniforme: tentar de novo vai direto.
+    if (_lgpdAccepted) {
+      unawaited(_acceptInvite(subject));
       return;
     }
-    if (category != null && categoryRequiresUniform(category)) {
+    final category = subject.category;
+    final needsUniform = category != null && categoryRequiresUniform(category);
+    if (needsUniform && !_isUniformReady) {
       _initUniformForCategory(category);
-      setState(() => _wizardStep = _PartnerInviteWizardStep.uniform);
-      return;
+      _isUniformReady = true;
     }
-    unawaited(_acceptInvite(invite: invite, category: category));
+    setState(() {
+      _error = null;
+      _step = needsUniform ? _Step.uniform : _Step.term;
+    });
   }
 
-  void _onContinueFromUniform({
-    required TournamentPartnerInvite invite,
-    required TournamentCategoryOffer category,
-  }) {
+  void _onContinueFromUniform(TournamentCategoryOffer category) {
     if (!ref.read(tournamentAccessStateProvider).canAccess) {
       _showProfileAccessBlocked();
       return;
@@ -305,36 +290,189 @@ class _TournamentPartnerInvitePageState
       showAppSnackBar(context, error, isError: true);
       return;
     }
-    unawaited(_acceptInvite(invite: invite, category: category));
+    setState(() => _step = _Step.term);
   }
 
-  Future<void> _decline() async {
-    if (_declining) return;
-    setState(() => _declining = true);
+  void _toggleTerm() => setState(() {
+    _termChecked = !_termChecked;
+    _termAsked = false;
+  });
+
+  void _confirmTerm(_Subject subject) {
+    if (_isBusy) return;
+    if (!_termChecked) {
+      setState(() => _termAsked = true);
+      return;
+    }
+    unawaited(_acceptInvite(subject));
+  }
+
+  Future<void> _acceptInvite(_Subject subject) async {
+    if (_isBusy) return;
+
+    if (!ref.read(tournamentAccessStateProvider).canAccess) {
+      _showProfileAccessBlocked();
+      return;
+    }
+
+    // Aceitar um convite é, para quem convidou, uma das duas formas de
+    // ativar a inscrição (a outra é `_registerSolo` na tela de inscrição) —
+    // `acceptTournamentPartnerInvite` é nomeada no trigger de backend
+    // (`tournament-level-lock.ts`) como caminho que trava `levelLocked` na
+    // 1ª inscrição ATIVA do esporte. Sem este gate aqui, quem entra numa
+    // dupla via convite nunca via o último aviso (achado do review, C1).
+    setState(() => _confirming = true);
+    final isLevelConfirmed = await _ensureLevelConfirmed(
+      subject.invite.tournamentId,
+    );
+    if (!mounted) return;
+    setState(() => _confirming = false);
+    if (!isLevelConfirmed) return;
+    // Venceu com a folha do nível aberta: a tela já diz isso.
+    if (isPartnerInviteOver(subject.invite, _now())) return;
+
+    final uid = ref.read(authProvider).valueOrNull?.uid;
+    if (uid == null || uid.isEmpty) {
+      _failAccept('Faça login para aceitar o convite.');
+      return;
+    }
+
+    setState(() {
+      _lgpdAccepted = true;
+      _accepting = true;
+      _answered = subject;
+      _error = null;
+    });
+    try {
+      final category = subject.category;
+      final result = await ref
+          .read(tournamentPartnerInviteServiceProvider)
+          .acceptInvite(
+            widget.inviteId,
+            inviteeUniform:
+                category != null && categoryRequiresUniform(category)
+                ? _inviteeUniform
+                : null,
+            lgpdAccepted: true,
+          );
+      if (!mounted) return;
+      setState(() => _joined = result);
+      _armTick();
+    } on TournamentPartnerInviteException catch (e) {
+      if (!mounted) return;
+      if (e.isRegistrationConflict) {
+        _failAccept(null);
+        await showTournamentPartnerInviteError(context, e);
+        return;
+      }
+      _failAccept(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _failAccept(PartnerInviteCopy.acceptFailed);
+    } finally {
+      if (mounted) setState(() => _accepting = false);
+    }
+  }
+
+  /// De volta ao convite, com o erro na tela.
+  void _failAccept(String? message) => setState(() {
+    _answered = null;
+    _step = _Step.invite;
+    _error = message == null
+        ? null
+        : (
+            message: message,
+            // Um "não" do servidor pode ser sobre o próprio convite: só a
+            // falha genérica deixa dizer que ele continua valendo.
+            note: message == PartnerInviteCopy.acceptFailed
+                ? PartnerInviteCopy.stillValid
+                : PartnerInviteCopy.nothingCharged,
+          );
+  });
+
+  Future<void> _decline(_Subject subject) async {
+    if (_isBusy) return;
+    setState(() {
+      _declining = true;
+      _answered = subject;
+      _error = null;
+    });
 
     try {
       await ref
           .read(tournamentPartnerInviteServiceProvider)
           .cancelInvite(widget.inviteId, asDecline: true);
       if (!mounted) return;
-      await pushInfoFeedback(
-        context,
-        title: 'Convite recusado',
-        description: 'O organizador será notificado.',
-        primaryAction: FeedbackAction(
-          label: 'Voltar',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      );
-      if (!mounted) return;
-      context.pop();
+      setState(() => _declined = true);
     } on TournamentPartnerInviteException catch (e) {
       if (!mounted) return;
-      await showTournamentPartnerInviteError(context, e);
+      _failDecline(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _failDecline(PartnerInviteCopy.refuseFailed);
     } finally {
       if (mounted) setState(() => _declining = false);
     }
   }
+
+  void _failDecline(String message) => setState(() {
+    _answered = null;
+    _error = (message: message, note: '');
+  });
+
+  /// Conclui a inscrição: o porteiro decide entre pagamento e acompanhamento.
+  void _openRegistration({
+    required String tournamentId,
+    required String registrationId,
+    required String categoryId,
+  }) => context.goNamed(
+    AppRouteNames.tournamentRegistration,
+    pathParameters: {'tournamentId': tournamentId},
+    queryParameters: {
+      'registrationId': registrationId,
+      'categoryId': categoryId,
+      'inviteId': widget.inviteId,
+      'step': 'waiting',
+    },
+  );
+
+  void _openProfile() {
+    if (!ref.read(tournamentAccessStateProvider).onboardingCompleted) {
+      context.go(AppRoutes.athleteOnboardingWelcome);
+      return;
+    }
+    context.pushNamed(AppRouteNames.athleteCompleteProfile);
+  }
+
+  void _openInviter(TournamentPartnerInvite invite) {
+    if (invite.inviterUid.isEmpty) return;
+    context.pushNamed(
+      AppRouteNames.athleteProfile,
+      queryParameters: {'userId': invite.inviterUid},
+    );
+  }
+
+  void _openTournament(TournamentPartnerInvite invite) => context.pushNamed(
+    AppRouteNames.tournamentDetail,
+    pathParameters: {'tournamentId': invite.tournamentId},
+  );
+
+  /// Sai da tela. Aberta por link ou push ela é a primeira da pilha: sem ter
+  /// para onde voltar, vai para o início do Competir.
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(AppRoutes.discover);
+  }
+
+  void _backToInvite() => setState(() {
+    _step = _Step.invite;
+    _termChecked = false;
+    _termAsked = false;
+    _error = null;
+  });
 
   /// Read-receipt do convite de substituição: dispara `markSubstitutionInviteViewed`
   /// a 1ª vez que o CONVIDADO abre um convite pendente — a tela de
@@ -366,331 +504,246 @@ class _TournamentPartnerInvitePageState
       (previous, next) => _maybeMarkViewed(next.valueOrNull),
     );
     _maybeMarkViewed(inviteAsync.valueOrNull);
+    _followDeadline(inviteAsync.valueOrNull);
 
-    return Scaffold(
-      backgroundColor: context.themeColors.canvas,
-      appBar: NexaAppBar(
-        forceMaterial: true,
-        backgroundColor: context.themeColors.canvas,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-        leading: IconButton(
-          tooltip: 'Voltar',
-          icon: Icon(Icons.arrow_back_rounded),
-          onPressed: () {
-            if (_wizardStep == _PartnerInviteWizardStep.uniform) {
-              setState(() => _wizardStep = _PartnerInviteWizardStep.confirm);
-            } else {
-              context.pop();
-            }
-          },
-        ),
-        centerTitle: false,
-        titleSpacing: 8,
-        title: Text(
-          _wizardStep == _PartnerInviteWizardStep.uniform
-              ? 'Seu uniforme'
-              : 'Convite de dupla',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: context.themeColors.onSurface,
-            letterSpacing: -0.3,
-            height: 1.1,
-          ),
-        ),
+    // Mantida viva até o aceite, que lê a conta no toque.
+    ref.watch(authProvider);
+
+    if (_answered case final answered?) return _buildAnswered(answered);
+
+    return inviteAsync.when(
+      loading: () => PartnerInviteLoading(onBack: _leave),
+      error: (_, _) => PartnerInviteMessage(
+        message: 'Não foi possível carregar o convite.',
+        onBack: _leave,
+        actionLabel: 'Tentar de novo',
+        onAction: () =>
+            ref.invalidate(tournamentPartnerInviteProvider(widget.inviteId)),
       ),
-      body: NexaReadableInset(
-        builder: (_, inset) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          child: inviteAsync.when(
-            loading: () =>
-                Center(child: CircularProgressIndicator(color: AppColors.brand)),
-            error: (_, _) =>
-                const _MessageBody(message: 'Não foi possível carregar o convite.'),
-            data: (invite) {
-              if (invite == null) {
-                return const _MessageBody(message: 'Convite não encontrado.');
-              }
-              if (invite.isExpired) {
-                return FeedbackPage.alert(
-                  title: 'Convite expirado',
-                  description: 'Peça um novo convite ao seu parceiro.',
-                  primaryAction: FeedbackAction(
-                    label: 'Voltar',
-                    onPressed: () => context.pop(),
-                  ),
-                );
-              }
-              if (invite.isAccepted) {
-                return _MessageBody(
-                  message: 'Convite já aceito.',
-                  actionLabel: 'Ir para inscrição',
-                  onAction: () {
-                    final regId = invite.registrationId;
-                    if (regId == null || regId.isEmpty) return;
-                    context.goNamed(
-                      AppRouteNames.tournamentRegistration,
-                      pathParameters: {'tournamentId': invite.tournamentId},
-                      queryParameters: {
-                        'registrationId': regId,
-                        'categoryId': invite.categoryId,
-                        'inviteId': invite.id,
-                        'step': 'waiting',
-                      },
-                    );
-                  },
-                );
-              }
-              if (invite.isDeclined || invite.isCancelled) {
-                return FeedbackPage.info(
-                  title: 'Convite indisponível',
-                  description: 'Este convite não está mais disponível.',
-                  primaryAction: FeedbackAction(
-                    label: 'Voltar',
-                    onPressed: () => context.pop(),
-                  ),
-                );
-              }
-
-              final tournamentAsync = ref.watch(
-                tournamentDetailProvider(invite.tournamentId),
-              );
-
-              return tournamentAsync.when(
-                loading: () => Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
-                ),
-                error: (_, _) =>
-                    _buildWizard(invite: invite, tournament: null, category: null),
-                data: (tournament) {
-                  final category = _categoryForInvite(tournament, invite);
-                  return _buildWizard(
-                    invite: invite,
-                    tournament: tournament,
-                    category: category,
-                  );
-                },
-              );
-            },
-          ),
-        ),
-      ),
+      data: _buildInvite,
     );
   }
 
-  Widget _buildWizard({
-    required TournamentPartnerInvite invite,
-    required TournamentDetail? tournament,
-    required TournamentCategoryOffer? category,
-  }) {
-    final access = ref.watch(tournamentAccessStateProvider);
-    final profileGate = !access.canAccess
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: TournamentAccessBanner(
-              onboardingCompleted: access.onboardingCompleted,
-              blockMessage: access.blockMessage,
-              missingStepTitles: access.missingStepTitles,
-            ),
-          )
-        : null;
-
-    if (_wizardStep == _PartnerInviteWizardStep.uniform &&
-        tournament != null &&
-        category != null) {
-      return Column(
-        children: [
-          ?profileGate,
-          Expanded(
-            child: SingleChildScrollView(
-              clipBehavior: Clip.hardEdge,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: access.canAccess
-                  ? TournamentRegistrationUniformStep(
-                      tournament: tournament,
-                      category: category,
-                      selection: _inviteeUniform,
-                      leagueBadge: tournament.name.toUpperCase(),
-                      onChanged: (v) => setState(() => _inviteeUniform = v),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: FilledButton(
-                onPressed: !access.canAccess || _accepting
-                    ? null
-                    : () => _onContinueFromUniform(
-                        invite: invite,
-                        category: category,
-                      ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.black,
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                child: _accepting
-                    ? SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        invite.isSubstitutionInvite
-                            ? 'Confirmar e entrar na vaga'
-                            : 'Confirmar e formar dupla',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-              ),
-            ),
-          ),
-        ],
+  Widget _buildInvite(TournamentPartnerInvite? invite) {
+    if (invite == null) {
+      return PartnerInviteMessage(
+        message: 'Convite não encontrado.',
+        onBack: _leave,
       );
     }
+    // Antes do prazo: um convite aceito há mais de 48 h não "expirou".
+    if (invite.isAccepted) return _buildAccepted(invite);
 
-    final continueLabel = category != null && categoryRequiresUniform(category)
-        ? 'Continuar'
-        : invite.isSubstitutionInvite
-            ? 'Aceitar e entrar na vaga'
-            : 'Aceitar e formar dupla';
+    final tournamentAsync = ref.watch(
+      tournamentDetailProvider(invite.tournamentId),
+    );
+    final tournament = tournamentAsync.valueOrNull;
+    final subject = (
+      invite: invite,
+      tournament: tournament,
+      category: _categoryForInvite(tournament, invite),
+    );
+    if (isPartnerInviteOver(invite, _now())) {
+      return _buildGone(subject, PartnerInviteGone.expired);
+    }
+    if (invite.isDeclined) return _buildGone(subject, PartnerInviteGone.refused);
+    if (!invite.isPending) {
+      return _buildGone(subject, PartnerInviteGone.unavailable);
+    }
+    if (tournamentAsync.isLoading && !tournamentAsync.hasValue) {
+      return PartnerInviteLoading(onBack: _leave);
+    }
+    return _buildOpen(subject);
+  }
 
-    final inviterProfile = ref
-        .watch(athleteProfileByIdProvider(invite.inviterUid))
-        .valueOrNull;
-    final inviteeProfile = ref.watch(athleteProfileProvider).valueOrNull;
-
-    final inviterInitials = inviterProfile != null
-        ? athleteInitials(inviterProfile)
-        : _initialsFromName(invite.inviterName);
-    final inviteeInitials = inviteeProfile != null
-        ? athleteInitials(inviteeProfile)
-        : _initialsFromName(invite.inviteeName);
-
-    return Column(
-      children: [
-        ?profileGate,
-        Expanded(
-          child: SingleChildScrollView(
-            clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (invite.isSubstitutionInvite) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.brand.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.brand.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Text(
-                      'Convite de substituição — você entraria no lugar de '
-                      '${invite.replacedName ?? 'um atleta'}'
-                      '${invite.teamName != null ? ' na equipe ${invite.teamName}' : ''}. '
-                      'A vaga (e o pagamento dela) passa a ser sua ao aceitar.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.themeColors.onSurface,
-                            height: 1.4,
-                          ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                PartnerInviteHeroCard(
-                  inviterName: invite.inviterName,
-                  inviterInitials: inviterInitials,
-                  inviterAvatarUrl: inviterProfile?.avatarUrl,
-                  inviteeInitials: inviteeInitials,
-                  inviteeAvatarUrl: inviteeProfile?.avatarUrl,
-                ),
-                const SizedBox(height: 12),
-                PartnerInviteMetricsRow(
-                  prizeLabel: partnerInvitePrizeLabel(category),
-                  shareFeeLabel: partnerInviteShareFeeLabel(category),
-                ),
-                const SizedBox(height: 12),
-                PartnerInviteTournamentCard(
-                  tournamentName: tournament?.name ?? 'Torneio',
-                  categoryBadge: category != null
-                      ? partnerInviteCategoryBadge(category)
-                      : invite.categoryId,
-                  dateLabel: tournament != null
-                      ? partnerInviteCompactDate(tournament)
-                      : '',
-                  locationLabel: tournament?.location.trim() ?? '',
-                  imageUrl: tournament?.imageUrl,
-                  sport: tournament?.sport ?? '',
-                ),
-              ],
-            ),
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: PartnerInviteBottomActions(
-              primaryLabel: continueLabel,
-              enabled: access.canAccess,
-              primaryLoading: _accepting,
-              declineLoading: _declining,
-              onPrimary: () => _onContinueFromConfirm(
-                invite: invite,
-                category: category,
-              ),
-              onDecline: _decline,
-            ),
-          ),
-        ),
-      ],
+  Widget _buildAccepted(TournamentPartnerInvite invite) {
+    final registrationId = invite.registrationId ?? '';
+    return PartnerInviteMessage(
+      message: 'Convite já aceito.',
+      onBack: _leave,
+      actionLabel: registrationId.isEmpty ? null : 'Ir para inscrição',
+      onAction: () => _openRegistration(
+        tournamentId: invite.tournamentId,
+        registrationId: registrationId,
+        categoryId: invite.categoryId,
+      ),
     );
   }
 
-  static String _initialsFromName(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) return '?';
-    if (parts.length == 1) {
-      final p = parts.first;
-      return p.length >= 2 ? p.substring(0, 2).toUpperCase() : p.toUpperCase();
+  Widget _buildGone(_Subject subject, PartnerInviteGone reason) => _seat(
+    subject,
+    PartnerInviteStage.gone,
+    goneReason: reason,
+    onBack: _leave,
+  );
+
+  Widget _buildOpen(_Subject subject) {
+    final tournament = subject.tournament;
+    final category = subject.category;
+    if (_step == _Step.uniform && tournament != null && category != null) {
+      return _guard(
+        onBack: _backToInvite,
+        child: PartnerInviteUniformStep(
+          tournament: tournament,
+          category: category,
+          selection: _inviteeUniform,
+          access: ref.watch(tournamentAccessStateProvider),
+          onChanged: (v) => setState(() => _inviteeUniform = v),
+          onBack: _backToInvite,
+          onContinue: () => _onContinueFromUniform(category),
+        ),
+      );
     }
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    final stage = switch (_step) {
+      _Step.term => PartnerInviteStage.term,
+      _Step.refusing => PartnerInviteStage.refusing,
+      _ => PartnerInviteStage.invite,
+    };
+    return _seat(
+      subject,
+      stage,
+      onBack: stage == PartnerInviteStage.invite ? _leave : _backToInvite,
+    );
   }
-}
 
-class _MessageBody extends StatelessWidget {
-  const _MessageBody({required this.message, this.actionLabel, this.onAction});
+  /// A resposta no ar, ou já dada.
+  Widget _buildAnswered(_Subject subject) {
+    if (_joined != null) {
+      return _seat(subject, PartnerInviteStage.joined, onBack: _leave);
+    }
+    if (_declined) return _buildGone(subject, PartnerInviteGone.refused);
+    return _seat(
+      subject,
+      _accepting ? PartnerInviteStage.joining : PartnerInviteStage.refusing,
+      onBack: _backToInvite,
+    );
+  }
 
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.themeColors.onSurfaceMuted),
-            ),
-            if (actionLabel != null && onAction != null) ...[
-              SizedBox(height: 24),
-              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
+  Widget _seat(
+    _Subject subject,
+    PartnerInviteStage stage, {
+    required VoidCallback onBack,
+    PartnerInviteGone? goneReason,
+  }) {
+    final invite = subject.invite;
+    final isLeaving = onBack == _leave;
+    return _guard(
+      onBack: isLeaving ? null : onBack,
+      child: PartnerInviteView(
+        scene: _scene(subject, stage, goneReason),
+        actions: PartnerInviteActions(
+          onBack: onBack,
+          onInviter: () => _openInviter(invite),
+          onTournament: () => _openTournament(invite),
+          onAccept: () => _accept(subject),
+          onProfile: _openProfile,
+          onAskRefuse: () => setState(() {
+            _error = null;
+            _step = _Step.refusing;
+          }),
+          onRefuse: () => unawaited(_decline(subject)),
+          onToggleTerm: _toggleTerm,
+          onConfirmTerm: () => _confirmTerm(subject),
+          onEnding: () {
+            final joined = _joined;
+            if (joined == null) return;
+            _openRegistration(
+              tournamentId: joined.tournamentId,
+              registrationId: joined.registrationId,
+              categoryId: joined.categoryId,
+            );
+          },
         ),
       ),
+    );
+  }
+
+  /// O voltar do sistema faz o mesmo que a seta. Com [onBack] nulo, sai.
+  Widget _guard({required VoidCallback? onBack, required Widget child}) =>
+      PopScope(
+        canPop: onBack == null && !_isBusy,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _isBusy) return;
+          onBack?.call();
+        },
+        child: child,
+      );
+
+  PartnerInviteScene _scene(
+    _Subject subject,
+    PartnerInviteStage stage,
+    PartnerInviteGone? goneReason,
+  ) {
+    final (:invite, :tournament, :category) = subject;
+    final access = ref.watch(tournamentAccessStateProvider);
+    final inviter = ref
+        .watch(athleteProfileByIdProvider(invite.inviterUid))
+        .valueOrNull;
+    final invitee = ref.watch(athleteProfileProvider).valueOrNull;
+    final copy = PartnerInviteCopy.of(
+      invite,
+      tournament: tournament,
+      category: category,
+    );
+    final isBlocked =
+        stage == PartnerInviteStage.invite && !access.canAccess;
+    return PartnerInviteScene(
+      stage: stage,
+      copy: copy,
+      time: WaitingRingTime.ofInvite(invite, _now()),
+      inviter: _seatOf(inviter, invite.inviterName),
+      invitee: _seatOf(invitee, invite.inviteeName),
+      coverUrl: tournament?.imageUrl,
+      sport: tournament?.sport ?? '',
+      missing: !isBlocked
+          ? const []
+          : access.missingStepTitles.isEmpty
+          ? const ['Cadastro inicial']
+          : access.missingStepTitles,
+      profileLabel: !isBlocked
+          ? null
+          : access.onboardingCompleted
+          ? 'Completar perfil'
+          : 'Continuar cadastro',
+      error: _error,
+      goneReason: goneReason,
+      ending: stage == PartnerInviteStage.joined
+          ? _ending(copy, invitee, invite)
+          : null,
+      isBusy: _isBusy,
+      isTermChecked: _termChecked,
+      isTermAsked: _termAsked,
+    );
+  }
+
+  PartnerInviteEnding _ending(
+    PartnerInviteCopy copy,
+    AthleteProfile? invitee,
+    TournamentPartnerInvite invite,
+  ) => PartnerInviteEnding.of(
+    copy,
+    inviteeName: invitee == null
+        ? invite.inviteeName
+        : athleteDisplayName(invitee, fallback: invite.inviteeName),
+    uid: invite.inviteeUid,
+    registration: ref
+        .watch(
+          tournamentRegistrationSnapshotProvider(_joined?.registrationId ?? ''),
+        )
+        .valueOrNull,
+    now: _now(),
+  );
+
+  static RegistrationSpotSeat _seatOf(AthleteProfile? profile, String name) {
+    final photo = profile?.avatarUrl?.trim() ?? '';
+    return RegistrationSpotSeat(
+      name: profile == null
+          ? name
+          : athleteDisplayName(profile, fallback: name),
+      initials: profile == null
+          ? initialsFromDisplayName(name)
+          : athleteInitials(profile),
+      photoUrl: photo.isEmpty ? null : photo,
     );
   }
 }

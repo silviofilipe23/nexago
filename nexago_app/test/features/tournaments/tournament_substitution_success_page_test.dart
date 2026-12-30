@@ -56,8 +56,8 @@ void main() {
   /// `TournamentSubstitutionSuccessPage` é `StatelessWidget` (nem `ref`, nem
   /// stream) — só precisa de um `GoRouter` ancestral pra resolver o
   /// `context.pushReplacementNamed` do CTA. O destino é um placeholder: a
-  /// tela real (`TournamentRegistrationDetailPage`) tem cobertura própria em
-  /// `tournament_registration_detail_page_test.dart`; aqui o alvo é só a
+  /// tela real (`RegistrationCredentialPage`) tem cobertura própria em
+  /// `registration_credential_page_test.dart`; aqui o alvo é só a
   /// navegação (rota certa, params certos).
   Future<void> abrirSucesso(
     WidgetTester tester, {

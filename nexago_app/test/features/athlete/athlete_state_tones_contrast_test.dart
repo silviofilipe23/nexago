@@ -58,7 +58,6 @@ import 'package:nexago_app/features/athlete/presentation/widgets/agenda/agenda_t
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_flexible_banner.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_daily_missions_section.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_kpi_grid.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_notifications/athlete_notification_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_notifications/athlete_notification_toggle_tile.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_main_view.dart';
@@ -704,51 +703,6 @@ final _screens = <_Screen>[
     ),
     find.byType(AthleteHomeKpiGrid),
     [Icons.arrow_upward_rounded, '+2', '3V · 1D'],
-  ),
-  _Screen(
-    'Home: inscrição na lista de espera',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      AthleteHomeRegistrationTracker(
-        items: const [
-          RegistrationProgress(
-            registrationId: 'r1',
-            tournamentId: 't1',
-            categoryId: 'c1',
-            tournamentName: 'Copa VH',
-            categoryName: 'Mista B',
-            waitlist: true,
-            steps: [
-              RegistrationProgressStep(
-                label: 'Categoria',
-                caption: 'Mista B',
-                state: RegistrationStepState.done,
-              ),
-              RegistrationProgressStep(
-                label: 'Dupla',
-                caption: 'Aguardando parceiro',
-                state: RegistrationStepState.current,
-              ),
-              RegistrationProgressStep(
-                label: 'Pagamento',
-                caption: 'PIX ou cartão',
-                state: RegistrationStepState.todo,
-              ),
-            ],
-            pendingLabel: 'Falta a dupla',
-            currentStep: 2,
-            totalSteps: 3,
-            paymentPending: false,
-            canCancel: true,
-          ),
-        ],
-        onContinue: (_) {},
-        onCancel: (_) {},
-      ),
-    ),
-    find.byType(AthleteHomeRegistrationTracker),
-    ['Lista de espera'],
   ),
   _Screen(
     'Notificações: convite, convite aceito e vaga liberada',

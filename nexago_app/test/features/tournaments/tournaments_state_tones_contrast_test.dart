@@ -65,7 +65,6 @@ import 'package:nexago_app/features/tournaments/presentation/registration_wizard
 import 'package:nexago_app/features/tournaments/presentation/registration_wizard/registration_terms_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/team_discover_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/team_profile/team_public_profile_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_registration_detail_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_pick_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_status_page.dart';
@@ -95,7 +94,6 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_categories_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_category_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_category_pick_section.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_my_registration_tab.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_pool_standings_widgets.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_discovery_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_match_card.dart';
@@ -738,26 +736,6 @@ final _screens = <_Screen>[
     ['6 vagas disponíveis', 'INSCRITO', '1 vaga disponível'],
   ),
   _Screen(
-    'Detalhe: minha inscrição confirmada',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const Scaffold(
-          body: TournamentDetailMyRegistrationTab(tournamentId: 't1')),
-      [
-        ..._signedIn(),
-        myTournamentRegistrationsProvider.overrideWith(
-          (ref) => Stream.value([_registration()]),
-        ),
-        athleteHomeInProgressRegistrationsProvider.overrideWith(
-          (ref) async => const [],
-        ),
-      ],
-    ),
-    find.byType(TournamentDetailMyRegistrationTab),
-    [Icons.verified_outlined, 'Confirmada e paga'],
-  ),
-  _Screen(
     'Vagas por categoria',
     (tester, theme) => _pumpPiece(
       tester,
@@ -1119,37 +1097,6 @@ final _screens = <_Screen>[
     ),
     find.byType(RegistrationPaymentMethodPicker),
     ['${formatBRL(4.96)} a menos que no cartão'],
-  ),
-  _Screen(
-    'Inscrição: detalhe com pagamento pendente',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentRegistrationDetailPage(
-        tournamentId: 't1',
-        registrationId: 'reg-1',
-      ),
-      _detailPageOverrides(isPaid: false),
-    ),
-    find.byType(TournamentRegistrationDetailPage),
-    ['PAGAMENTO PENDENTE'],
-  ),
-  _Screen(
-    'Inscrição: detalhe confirmado',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentRegistrationDetailPage(
-        tournamentId: 't1',
-        registrationId: 'reg-1',
-      ),
-      _detailPageOverrides(isPaid: true),
-    ),
-    // Só o rótulo: o selo de confirmado nos avatares é disco cheio do verde
-    // cru (15,8 px) com o check preto por cima, fora deste ajuste e abaixo
-    // de 3:1 no fundo tingido do cartão (ver o relatório).
-    find.text('INSCRIÇÃO CONFIRMADA'),
-    ['INSCRIÇÃO CONFIRMADA'],
   ),
   _Screen(
     'Inscrição: PIX com desconto de indicação',
@@ -1553,27 +1500,6 @@ MyTournamentRegistration _trioRegistration() => _registration(
       participantUids: const ['me', 'ana', 'bia'],
       teamSize: 3,
     );
-
-List<Override> _detailPageOverrides({required bool isPaid}) => [
-      ..._signedIn(),
-      myTournamentRegistrationsProvider.overrideWith(
-        (ref) => Stream.value([
-          _registration(
-            isPaid: isPaid,
-            statusLabel: isPaid ? 'Confirmada e paga' : 'Pagamento pendente',
-          ),
-        ]),
-      ),
-      registrationRosterProfilesProvider.overrideWith(
-        (ref, uids) async => const <String, AppUserProfile>{},
-      ),
-      inviterTournamentPartnerInvitesProvider.overrideWith(
-        (ref) => Stream.value(const []),
-      ),
-      tournamentPartnerInviteServiceProvider.overrideWithValue(
-        _FakeInviteService(),
-      ),
-    ];
 
 TournamentRegistrationPixArgs _pixArgs() => TournamentRegistrationPixArgs(
       registrationId: 'reg-1',

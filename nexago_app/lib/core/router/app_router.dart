@@ -347,7 +347,7 @@ import '../../features/tournaments/presentation/tournament_detail_page.dart';
 import '../../features/tournaments/presentation/tournament_categories_page.dart';
 import '../../features/tournaments/presentation/tournament_category_view_page.dart';
 import '../../features/tournaments/presentation/tournament_group_view_page.dart';
-import '../../features/tournaments/presentation/tournament_my_registration_page.dart';
+import '../../features/tournaments/presentation/registration_credential/registration_credential_page.dart';
 import '../../features/tournaments/presentation/focus/focus_section.dart';
 import '../../features/tournaments/presentation/focus/focus_shell_page.dart';
 import '../../features/tournaments/presentation/tournament_bracket_page.dart';
@@ -378,7 +378,6 @@ import '../../features/tournaments/presentation/registration_wizard/registration
 import '../../features/tournaments/presentation/tournament_registration_payment_page.dart';
 import '../../features/tournaments/presentation/tournament_registration_pix_page.dart';
 import '../../features/tournaments/presentation/tournament_registration_success_page.dart';
-import '../../features/tournaments/presentation/tournament_registration_detail_page.dart';
 import '../../features/tournaments/presentation/tournament_substitution_status_page.dart';
 import '../../features/tournaments/presentation/tournament_substitution_wizard_page.dart';
 import '../auth/post_login_destination.dart';
@@ -2542,7 +2541,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: AppRouteNames.tournamentMyRegistration,
             builder: (context, state) {
               final id = state.pathParameters['tournamentId']?.trim() ?? '';
-              return TournamentMyRegistrationPage(tournamentId: id);
+              return RegistrationCredentialPage(tournamentId: id);
             },
           ),
           GoRoute(
@@ -2956,7 +2955,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               state.pathParameters['tournamentId']?.trim() ?? '';
           final registrationId =
               state.pathParameters['registrationId']?.trim() ?? '';
-          return TournamentRegistrationDetailPage(
+          return RegistrationCredentialPage(
             tournamentId: tournamentId,
             registrationId: registrationId,
           );

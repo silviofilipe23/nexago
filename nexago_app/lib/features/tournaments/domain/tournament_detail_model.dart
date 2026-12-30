@@ -61,6 +61,7 @@ class TournamentDetail {
     this.requireFormedPair = false,
     this.enrolledTeamsVisible = true,
     this.registrationHoldMinutes = 30,
+    this.registrationHoldEnabled = true,
     this.liveStream,
   });
 
@@ -142,6 +143,11 @@ class TournamentDetail {
   /// Minutos de garantia da vaga após o elenco fechar (`registrationHoldMinutes`
   /// no Firestore). Default 30 — mesma regra do backend quando o campo falta.
   final int registrationHoldMinutes;
+
+  /// O organizador usa a garantia da vaga (`registrationHoldEnabled`). Campo
+  /// AUSENTE vale `true`, como no backend. Desligada, [registrationHoldMinutes]
+  /// segue com o padrão e não pode virar promessa de prazo na tela.
+  final bool registrationHoldEnabled;
 
   DiscoveryTournament toDiscovery() {
     return DiscoveryTournament(

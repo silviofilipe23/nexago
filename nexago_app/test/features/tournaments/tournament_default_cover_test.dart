@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_discovery_card.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_partner_invite/partner_invite_tournament_card.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/spot_header.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/spot_photo.dart';
 
 void main() {
   setUpAll(() async {
@@ -102,41 +102,20 @@ void main() {
     expect(assetRenderizado(tester), isNull);
   });
 
-  TournamentDetail detalhe({String sport = 'beachVolleyball'}) {
-    return TournamentDetail(
-      id: 't1',
-      name: 'Etapa Garden',
-      location: 'Arena Garden',
-      city: 'Goiânia, GO',
-      dateLabel: '21/04',
-      startDate: DateTime(2026, 4, 21),
-      endDate: DateTime(2026, 4, 21),
-      categories: const [TournamentGenderCat.m],
-      format: TournamentFormat.dupla,
-      priceLabel: r'R$ 90',
-      priceValue: 90,
-      spotsLeft: 20,
-      spotsTotal: 80,
-      status: TournamentListingStatus.open,
-      featured: false,
-      enrolledCount: 60,
-      liveMatchesNow: 0,
-      leagueStageOrder: 1,
-      sport: sport,
-    );
-  }
-
-  testWidgets('card do convite de parceiro sem capa usa a arte do esporte', (
+  testWidgets('cabeçalho do convite de parceiro sem capa usa a arte do esporte', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
         home: Scaffold(
-          body: PartnerInviteTournamentCard.fromDetail(
-            tournament: detalhe(sport: 'beachTennis'),
-            categoryBadge: 'Masculino C',
-            dateLabel: '21/04',
+          body: SpotHeader(
+            name: 'Convite de dupla',
+            details: 'Vence em 42 horas',
+            cover: const SpotCover(url: null, sport: 'beachTennis'),
+            width: 360,
+            onBack: () {},
+            hasSportArt: true,
           ),
         ),
       ),

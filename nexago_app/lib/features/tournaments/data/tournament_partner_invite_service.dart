@@ -491,7 +491,11 @@ class TournamentPartnerInviteService {
       return TournamentPartnerInviteAcceptResult.fromMap(data);
     } on FirebaseFunctionsException catch (e) {
       throw TournamentPartnerInviteException(
-        e.message ?? 'Não foi possível aceitar o convite.',
+        callableErrorMessage(
+          e.code,
+          e.message,
+          'Não foi possível aceitar o convite.',
+        ),
       );
     }
   }
@@ -509,7 +513,13 @@ class TournamentPartnerInviteService {
       });
     } on FirebaseFunctionsException catch (e) {
       throw TournamentPartnerInviteException(
-        e.message ?? 'Não foi possível cancelar o convite.',
+        callableErrorMessage(
+          e.code,
+          e.message,
+          asDecline
+              ? 'Não foi possível recusar o convite.'
+              : 'Não foi possível cancelar o convite.',
+        ),
       );
     }
   }

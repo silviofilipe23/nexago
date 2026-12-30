@@ -21,6 +21,7 @@ enum SpotGlyph {
   leave,
   ticket,
   share,
+  person,
 }
 
 class SpotIcon extends StatelessWidget {
@@ -177,6 +178,12 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
       Offset(17, 11.5),
     ],
   ]),
+  SpotGlyph.person =>
+    Path()
+      ..addOval(Rect.fromCircle(center: const Offset(12, 8), radius: 4))
+      ..moveTo(4.5, 20.5)
+      ..cubicTo(5.3, 16.7, 8.2, 14.8, 12, 14.8)
+      ..cubicTo(15.8, 14.8, 18.7, 16.7, 19.5, 20.5),
 };
 
 /// O bilhete picotado dos lados, com a marca de conferido.

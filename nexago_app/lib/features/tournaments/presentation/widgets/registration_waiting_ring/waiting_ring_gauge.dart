@@ -16,6 +16,7 @@ class WaitingRingGauge extends StatelessWidget {
     required this.opening,
     this.isLow = false,
     this.isDim = false,
+    this.track = WaitingRingTrack.waiting,
   });
 
   /// Gomos acesos.
@@ -27,6 +28,9 @@ class WaitingRingGauge extends StatelessWidget {
 
   /// Apagado enquanto o disco está fora do lugar.
   final bool isDim;
+
+  /// Por onde os gomos correm.
+  final WaitingRingTrack track;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +52,11 @@ class WaitingRingGauge extends StatelessWidget {
                 ? WaitingRingLook.shortBreath
                 : WaitingRingLook.breath,
             child: CustomPaint(
-              painter: _GlowPainter(lit: value, opening: opening, color: color),
+              painter: _GlowPainter(
+                lit: value,
+                segments: _Segments(opening, track),
+                color: color,
+              ),
             ),
           ),
           _segments(palette, color, value),
@@ -61,24 +69,54 @@ class WaitingRingGauge extends StatelessWidget {
       CustomPaint(
         painter: _SegmentsPainter(
           lit: value,
-          opening: opening,
+          segments: _Segments(opening, track),
           color: color,
           spent: WaitingRingLook.spent(palette),
         ),
       );
 }
 
-/// A conta dos gomos, do pé esquerdo da abertura no sentido do relógio.
+/// Onde o anel fica e a grossura dele.
+@immutable
+class WaitingRingTrack {
+  const WaitingRingTrack({
+    required this.center,
+    required this.radius,
+    this.isOpenOnTop = false,
+    this.litWidth = 10,
+    this.spentWidth = 9,
+  });
+
+  /// O da espera, com a plaquinha embaixo.
+  static const WaitingRingTrack waiting = WaitingRingTrack(
+    center: WaitingRingPlan.seat,
+    radius: WaitingRingPlan.radius,
+  );
+
+  final Offset center;
+  final double radius;
+
+  /// A abertura da plaquinha fica em cima, e não embaixo.
+  final bool isOpenOnTop;
+  final double litWidth;
+  final double spentWidth;
+
+  Rect get _rect => Rect.fromCircle(center: center, radius: radius);
+}
+
+/// A conta dos gomos, do pé da abertura no sentido do relógio.
 @immutable
 class _Segments {
-  const _Segments(this.opening);
+  const _Segments(this.opening, [this.track = WaitingRingTrack.waiting]);
 
   final double opening;
+  final WaitingRingTrack track;
 
   static const double _gap = 1.7 * math.pi / 180;
 
   /// Onde o anel começa, contado das 3 horas como o [Canvas.drawArc].
-  double get start => math.pi / 2 + opening;
+  double get start =>
+      (track.isOpenOnTop ? -math.pi / 2 : math.pi / 2) + opening;
   double get _step => (2 * math.pi - opening * 2) / WaitingRingTime.segments;
   double get _full => _step - _gap;
 
@@ -88,16 +126,12 @@ class _Segments {
     required double from,
     required double to,
   }) {
-    final rect = Rect.fromCircle(
-      center: WaitingRingPlan.seat,
-      radius: WaitingRingPlan.radius,
-    );
     for (var i = 0; i < WaitingRingTime.segments; i++) {
       final begin = (from - i).clamp(0.0, 1.0);
       final end = (to - i).clamp(0.0, 1.0);
       if (end - begin < _speck) continue;
       canvas.drawArc(
-        rect,
+        track._rect,
         start + _step * i + _gap / 2 + _full * begin,
         _full * (end - begin),
         false,
@@ -107,24 +141,30 @@ class _Segments {
   }
 
   static const double _speck = 0.04;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Segments && other.opening == opening && other.track == track;
+
+  @override
+  int get hashCode => Object.hash(opening, track);
 }
 
 class _SegmentsPainter extends CustomPainter {
   const _SegmentsPainter({
     required this.lit,
-    required this.opening,
+    required this.segments,
     required this.color,
     required this.spent,
   });
 
   final double lit;
-  final double opening;
+  final _Segments segments;
   final Color color;
   final Color spent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final segments = _Segments(opening);
     Paint stroke(Color color, double width) => Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -132,17 +172,17 @@ class _SegmentsPainter extends CustomPainter {
     segments
       ..draw(
         canvas,
-        stroke(spent, 9),
+        stroke(spent, segments.track.spentWidth),
         from: lit,
         to: WaitingRingTime.segments.toDouble(),
       )
-      ..draw(canvas, stroke(color, 10), from: 0, to: lit);
+      ..draw(canvas, stroke(color, segments.track.litWidth), from: 0, to: lit);
   }
 
   @override
   bool shouldRepaint(_SegmentsPainter old) =>
       old.lit != lit ||
-      old.opening != opening ||
+      old.segments != segments ||
       old.color != color ||
       old.spent != spent;
 }
@@ -151,16 +191,16 @@ class _SegmentsPainter extends CustomPainter {
 class _GlowPainter extends CustomPainter {
   const _GlowPainter({
     required this.lit,
-    required this.opening,
+    required this.segments,
     required this.color,
   });
 
   final double lit;
-  final double opening;
+  final _Segments segments;
   final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) => _Segments(opening).draw(
+  void paint(Canvas canvas, Size size) => segments.draw(
     canvas,
     Paint()
       ..color = color.withValues(alpha: 0.5)
@@ -173,7 +213,7 @@ class _GlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlowPainter old) =>
-      old.lit != lit || old.opening != opening || old.color != color;
+      old.lit != lit || old.segments != segments || old.color != color;
 }
 
 /// O brilho que respira devagar; parado para quem pediu menos movimento.

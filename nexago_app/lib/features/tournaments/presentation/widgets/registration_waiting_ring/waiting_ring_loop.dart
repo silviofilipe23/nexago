@@ -8,19 +8,25 @@ import 'waiting_ring_look.dart';
 
 /// O anel já fechado, abraçando os dois.
 class WaitingRingLoop extends StatelessWidget {
-  const WaitingRingLoop({super.key});
+  const WaitingRingLoop({
+    super.key,
+    this.from = WaitingRingPlan.loopStart,
+    this.to = WaitingRingPlan.loop,
+    this.size = WaitingRingPlan.size,
+  });
+
+  final Rect from;
+  final Rect to;
+  final Size size;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<Rect?>(
-    tween: RectTween(
-      begin: WaitingRingPlan.loopStart,
-      end: WaitingRingPlan.loop,
-    ),
+    tween: RectTween(begin: from, end: to),
     duration: SpotLook.motion(context, WaitingRingLook.embrace),
     curve: SpotLook.curve,
     builder: (_, rect, _) => CustomPaint(
-      size: WaitingRingPlan.size,
-      painter: _LoopPainter(rect ?? WaitingRingPlan.loop),
+      size: size,
+      painter: _LoopPainter(rect ?? to),
     ),
   );
 }

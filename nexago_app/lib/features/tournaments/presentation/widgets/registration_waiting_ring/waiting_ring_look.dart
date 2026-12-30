@@ -71,6 +71,11 @@ abstract final class WaitingRingLook {
   static List<Color> dockRaised(SpotPalette palette) => palette.isDark
       ? const [Color(0xFF4B494F), Color(0xFF3A383D)]
       : const [Color(0xFFFFFFFF), Color(0xFFFBF7F1)];
+
+  /// A luz que a ação principal joga embaixo dela.
+  static const List<BoxShadow> accentGlow = [
+    BoxShadow(color: Color(0x59FF6A1A), offset: Offset(0, 8), blurRadius: 18),
+  ];
 }
 
 /// Onde cada peça fica, no desenho de [size]. A vaga inteira cresce ou encolhe

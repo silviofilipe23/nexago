@@ -86,8 +86,9 @@ typedef EvolutionPoint = ({String period, double score});
 List<EvolutionPoint> evolutionSeries(
   List<ProfessorEvaluation> all,
   ProfessorEvaluation selected,
-  String fundamental,
-) {
+  String fundamental, {
+  int max = kEvolutionSeriesMax,
+}) {
   final points = <EvolutionPoint>[
     for (final e in all)
       if (e.professorUid == selected.professorUid &&
@@ -96,20 +97,22 @@ List<EvolutionPoint> evolutionSeries(
           e.scores[fundamental] != null)
         (period: e.period, score: e.scores[fundamental]!),
   ]..sort((a, b) => a.period.compareTo(b.period));
-  return points.length <= kEvolutionSeriesMax
-      ? points
-      : points.sublist(points.length - kEvolutionSeriesMax);
+  return points.length <= max ? points : points.sublist(points.length - max);
 }
 
 /// Focos que citam o fundamento, sem diferenciar acento nem caixa. Casa do
 /// começo da palavra: "saques" cita Saque, "fundamental" não cita Mental.
 List<String> evolutionFocusFor(List<String> focus, String label) {
-  final word = RegExp('(^|[^a-z0-9])${RegExp.escape(_fold(label))}');
+  final word = _citation(label);
   return [
     for (final f in focus)
       if (word.hasMatch(_fold(f))) f,
   ];
 }
+
+/// Onde [focus] cita o fundamento, ou −1.
+int evolutionFocusPosition(String focus, String label) =>
+    _fold(focus).indexOf(_citation(label));
 
 // ── frequência ───────────────────────────────────────────────────────────
 
@@ -153,11 +156,12 @@ typedef EvolutionStreakBar = ({int? segments, double fraction});
 EvolutionStreakBar evolutionStreakBar({
   required int streak,
   required int best,
+  int segmentsMax = kEvolutionStreakSegmentsMax,
 }) {
   final top = math.max(streak, best);
   return (
     // Sem treino nenhum, um segmento vazio.
-    segments: top > kEvolutionStreakSegmentsMax ? null : math.max(top, 1),
+    segments: top > segmentsMax ? null : math.max(top, 1),
     fraction: top == 0 ? 0 : streak / top,
   );
 }
@@ -181,9 +185,9 @@ String evolutionOverallDeltaLabel(double delta, String period) {
       : '${evolutionDeltaLabel(delta)} vs. ${month.toLowerCase()}';
 }
 
-/// "subiu 0,5", "caiu 0,5" ou "igual ao mês anterior" (leitor de tela).
+/// "subiu 0,5", "caiu 0,5" ou "igual à avaliação anterior" (leitor de tela).
 String evolutionDeltaSpoken(double delta) {
-  if (delta == 0) return 'igual ao mês anterior';
+  if (delta == 0) return 'igual à avaliação anterior';
   final v = evolutionScoreLabel(delta.abs());
   return delta > 0 ? 'subiu $v' : 'caiu $v';
 }
@@ -208,6 +212,9 @@ String evolutionMonthShort(String period) {
 
 double? _delta(double score, double? previous) =>
     previous == null ? null : ((score - previous) * 10).round() / 10;
+
+RegExp _citation(String label) =>
+    RegExp('(^|[^a-z0-9])${RegExp.escape(_fold(label))}');
 
 String _fold(String value) {
   const from = 'áàâãäéèêëíìîïóòôõöúùûüç';

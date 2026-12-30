@@ -164,7 +164,7 @@ void main() {
       expect(evolutionFundamentalSpoken(items[4]),
           'Bloqueio, nota 5,5, caiu 0,5');
       expect(evolutionFundamentalSpoken(items[1]),
-          'Recepção, nota 6,5, igual ao mês anterior');
+          'Recepção, nota 6,5, igual à avaliação anterior');
     });
 
     test('sem mês anterior não há delta nem marca', () {

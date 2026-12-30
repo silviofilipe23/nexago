@@ -81,6 +81,33 @@ void main() {
       expect(invite.teamName, 'Areia Quente');
     });
 
+    // O backend só grava `staleReason` quando o convite deixa de valer; doc
+    // antigo não tem o campo.
+    test('lê por que o convite deixou de valer', () {
+      TournamentPartnerInvite read(Map<String, dynamic> extra) =>
+          TournamentPartnerInvite.fromFirestore(
+            _FakeDoc(
+              id: 'inv5',
+              data: {
+                'tournamentId': 't1',
+                'categoryId': 'mc',
+                'inviterUid': 'u1',
+                'inviteeUid': 'u2',
+                'status': 'stale',
+                'expiresAt': Timestamp.fromDate(DateTime.utc(2026, 6, 1)),
+                ...extra,
+              },
+            ),
+          );
+
+      expect(
+        read({'staleReason': 'bracket_published'}).staleReason,
+        'bracket_published',
+      );
+      expect(read({'staleReason': '  '}).staleReason, isNull);
+      expect(read(const {}).staleReason, isNull);
+    });
+
     test('convite de dupla não vira convite de equipe', () {
       final snap = _FakeDoc(
         id: 'inv3',

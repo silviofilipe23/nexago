@@ -54,6 +54,7 @@ class TournamentPartnerInvite {
     this.reasonNote,
     this.viewedAt,
     this.lastReminderAt,
+    this.staleReason,
   });
 
   final String id;
@@ -102,6 +103,10 @@ class TournamentPartnerInvite {
   /// governa o cooldown de reenvio no cliente.
   final DateTime? lastReminderAt;
 
+  /// Por que o convite deixou de valer (`status: 'stale'`), como o backend
+  /// gravou: `bracket_published`, `member_left`... `null` em doc antigo.
+  final String? staleReason;
+
   bool get isPending => status == 'pending';
   bool get isAccepted => status == 'accepted';
   bool get isDeclined => status == 'declined';
@@ -138,6 +143,7 @@ class TournamentPartnerInvite {
       reasonNote: _trimmedOrNull(d['reasonNote']),
       viewedAt: (d['viewedAt'] as Timestamp?)?.toDate(),
       lastReminderAt: (d['lastReminderAt'] as Timestamp?)?.toDate(),
+      staleReason: _trimmedOrNull(d['staleReason']),
     );
   }
 

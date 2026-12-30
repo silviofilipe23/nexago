@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../registration_partner_seat/partner_seat_look.dart';
 import '../registration_spot/spot_atoms.dart';
+import '../registration_spot/spot_glyph.dart';
 import '../registration_spot/spot_look.dart';
 import '../registration_spot/spot_text.dart';
 import 'waiting_ring_look.dart';
@@ -38,6 +39,7 @@ class WaitingRingButton extends StatelessWidget {
     this.height = _height,
     this.radius = _radius,
     this.textSize = _textSize,
+    this.glyph,
   });
 
   final String label;
@@ -51,6 +53,9 @@ class WaitingRingButton extends StatelessWidget {
   final double height;
   final double radius;
   final double textSize;
+
+  /// O desenho antes do texto.
+  final SpotGlyph? glyph;
 
   static const double _radius = 20;
   static const double _height = 52;
@@ -88,7 +93,9 @@ class WaitingRingButton extends StatelessWidget {
             spacing: 10,
             children: [
               if (isBusy)
-                SpotSpinner(size: 20, stroke: 2.6, color: ink, sweep: 0.62),
+                SpotSpinner(size: 20, stroke: 2.6, color: ink, sweep: 0.62)
+              else if (glyph case final glyph?)
+                SpotIcon(glyph, size: 22, color: ink, stroke: 2.3),
               Flexible(
                 child: PartnerSeatFitText(
                   label,

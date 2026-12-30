@@ -22,6 +22,10 @@ enum SpotGlyph {
   ticket,
   share,
   person,
+  turn,
+  shield,
+  receipt,
+  flag,
 }
 
 class SpotIcon extends StatelessWidget {
@@ -184,7 +188,56 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
       ..moveTo(4.5, 20.5)
       ..cubicTo(5.3, 16.7, 8.2, 14.8, 12, 14.8)
       ..cubicTo(15.8, 14.8, 18.7, 16.7, 19.5, 20.5),
+  SpotGlyph.turn => _turn(),
+  SpotGlyph.shield =>
+    _lines(const [
+        [Offset(8.8, 12), Offset(11.2, 14.4), Offset(15.5, 9.8)],
+      ])
+      ..moveTo(12, 3)
+      ..lineTo(19.5, 6)
+      ..lineTo(19.5, 11.5)
+      ..cubicTo(19.5, 16, 16.5, 19.3, 12, 21)
+      ..cubicTo(7.5, 19.3, 4.5, 16, 4.5, 11.5)
+      ..lineTo(4.5, 6)
+      ..close(),
+  SpotGlyph.receipt => _lines(const [
+    [
+      Offset(5.5, 3.5),
+      Offset(18.5, 3.5),
+      Offset(18.5, 20.5),
+      Offset(15.3, 18.5),
+      Offset(12, 20.5),
+      Offset(8.7, 18.5),
+      Offset(5.5, 20.5),
+      Offset(5.5, 3.5),
+    ],
+    [Offset(9, 8.5), Offset(15, 8.5)],
+    [Offset(9, 12.5), Offset(15, 12.5)],
+  ]),
+  SpotGlyph.flag => _lines(const [
+    [Offset(4.5, 20.5), Offset(4.5, 4)],
+    [
+      Offset(4.5, 5),
+      Offset(18.5, 5),
+      Offset(15.5, 9.5),
+      Offset(18.5, 14),
+      Offset(4.5, 14),
+    ],
+  ]),
 };
+
+/// Duas setas em volta: uma no lugar da outra.
+Path _turn() {
+  const bend = Radius.circular(8);
+  return _lines(const [
+      [Offset(19, 3.5), Offset(19, 8), Offset(14.5, 8)],
+      [Offset(5, 20.5), Offset(5, 16), Offset(9.5, 16)],
+    ])
+    ..moveTo(4.5, 10)
+    ..arcToPoint(const Offset(18.8, 7.5), radius: bend)
+    ..moveTo(19.5, 14)
+    ..arcToPoint(const Offset(5.2, 16.5), radius: bend);
+}
 
 /// O bilhete picotado dos lados, com a marca de conferido.
 Path _ticket() {

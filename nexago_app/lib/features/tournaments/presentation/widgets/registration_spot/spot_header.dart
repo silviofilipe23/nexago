@@ -38,6 +38,7 @@ class SpotHeader extends StatelessWidget {
     this.coverLabel = '',
     this.hasSportArt = false,
     this.isSingleLine = false,
+    this.target = SpotLook.minTarget,
   });
 
   final String name;
@@ -70,6 +71,9 @@ class SpotHeader extends StatelessWidget {
   /// Nome e apoio numa linha cada, com reticências.
   final bool isSingleLine;
 
+  /// O lado do alvo de toque da seta e da capa. O desenho não muda.
+  final double target;
+
   bool get _hasCover =>
       cover.hasPhoto ||
       (hasSportArt && TournamentCoverArt.assetFor(cover.sport) != null);
@@ -85,16 +89,19 @@ class SpotHeader extends StatelessWidget {
       children: [
         _ExitSlot(
           isShown: exit != SpotHeaderExit.none,
+          height: target,
           child: exit == SpotHeaderExit.back
               ? _ExitButton(
                   label: backLabel,
                   glyph: SpotGlyph.back,
                   onTap: onBack,
+                  target: target,
                 )
               : _ExitButton(
                   label: 'Fechar',
                   glyph: SpotGlyph.close,
                   onTap: onBack,
+                  target: target,
                 ),
         ),
         Expanded(
@@ -145,7 +152,10 @@ class SpotHeader extends StatelessWidget {
               label: coverLabel,
               onTap: onCover,
               radius: SpotCoverThumb.radius,
-              child: SpotCoverThumb(cover: cover),
+              child: SizedBox.square(
+                dimension: target,
+                child: Center(child: SpotCoverThumb(cover: cover)),
+              ),
             ),
         ],
       ],
@@ -183,9 +193,14 @@ class SpotHeader extends StatelessWidget {
 /// O botão e a folga dele até o nome. Sem saída, os dois se recolhem e o nome
 /// encosta na margem do texto.
 class _ExitSlot extends StatelessWidget {
-  const _ExitSlot({required this.isShown, required this.child});
+  const _ExitSlot({
+    required this.isShown,
+    required this.height,
+    required this.child,
+  });
 
   final bool isShown;
+  final double height;
   final Widget child;
 
   static const double _open = SpotLook.minTarget + SpotHeader._gap;
@@ -198,15 +213,15 @@ class _ExitSlot extends StatelessWidget {
     curve: SpotLook.curve,
     builder: (_, t, child) => SizedBox(
       width: collapsed + (_open - collapsed) * t,
-      height: SpotLook.minTarget,
+      height: height,
       child: t == 0
           ? null
           : Opacity(
               opacity: t,
               child: OverflowBox(
                 alignment: Alignment.centerLeft,
-                minWidth: SpotLook.minTarget,
-                maxWidth: SpotLook.minTarget,
+                minWidth: height,
+                maxWidth: height,
                 child: child,
               ),
             ),
@@ -223,9 +238,11 @@ class _ExitButton extends StatelessWidget {
     required this.label,
     required this.glyph,
     required this.onTap,
+    required this.target,
   });
 
   final String label;
+  final double target;
   final SpotGlyph glyph;
   final VoidCallback? onTap;
 
@@ -237,27 +254,32 @@ class _ExitButton extends StatelessWidget {
       key: const Key('spot-back'),
       label: label,
       onTap: onTap,
-      child: CustomPaint(
-        foregroundPainter: palette.edge(
-          size / 2,
-          top: palette.plateEdge,
-          bottom: palette.glassEdge,
-        ),
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: palette.isDark
-                ? palette.text.withValues(alpha: 0.08)
-                : palette.glass.first,
-          ),
-          child: SpotIcon(
-            glyph,
-            size: glyph == SpotGlyph.close ? 19 : 22,
-            color: palette.text,
-            stroke: 2.2,
+      child: SizedBox.square(
+        dimension: target,
+        child: Center(
+          child: CustomPaint(
+            foregroundPainter: palette.edge(
+              size / 2,
+              top: palette.plateEdge,
+              bottom: palette.glassEdge,
+            ),
+            child: Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette.isDark
+                    ? palette.text.withValues(alpha: 0.08)
+                    : palette.glass.first,
+              ),
+              child: SpotIcon(
+                glyph,
+                size: glyph == SpotGlyph.close ? 19 : 22,
+                color: palette.text,
+                stroke: 2.2,
+              ),
+            ),
           ),
         ),
       ),

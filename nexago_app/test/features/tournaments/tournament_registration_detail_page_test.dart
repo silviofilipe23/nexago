@@ -299,14 +299,17 @@ void main() {
       );
 
       await tester.tap(find.text('Substituição em curso'));
-      await tester.pumpAndSettle();
+      // O brilho do anel do prazo não para: `pumpAndSettle` não serve aqui.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
 
-      // Conteúdo exclusivo da tela de acompanhamento (Task 6) — não existe
-      // no card do detalhe, então não há ambiguidade com a rota anterior
-      // ainda montada por baixo.
-      expect(find.text('O QUE FALTA'), findsOneWidget);
-      expect(find.text('Pedido de substituição enviado'), findsOneWidget);
-      expect(find.text('VAGA RESERVADA'), findsOneWidget);
+      // Conteúdo exclusivo da tela de acompanhamento — não existe no card do
+      // detalhe, então não há ambiguidade com a rota anterior ainda montada
+      // por baixo.
+      expect(find.byType(TournamentSubstitutionStatusPage), findsOneWidget);
+      expect(find.text('Lembrar Carla'), findsOneWidget);
+      expect(find.text('Cancelar troca'), findsOneWidget);
     });
 
     testWidgets('equipe (trio+): copy usa "equipe"/"atleta"', (tester) async {

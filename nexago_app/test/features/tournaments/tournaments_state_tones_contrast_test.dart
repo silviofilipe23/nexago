@@ -68,8 +68,6 @@ import 'package:nexago_app/features/tournaments/presentation/team_profile/team_p
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_detail_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_pick_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_status_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_success_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
 import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
 import 'package:nexago_app/features/tournaments/domain/partner_invite_seat/partner_invite_copy.dart';
@@ -1330,59 +1328,8 @@ final _screens = <_Screen>[
     find.byType(TournamentSubstitutionPickPage),
     [Icons.help_outline_rounded],
   ),
-  _Screen(
-    'Substituição: acompanhamento, vaga reservada',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentSubstitutionStatusPage(
-        tournamentId: 't1',
-        inviteId: 'invite-1',
-      ),
-      _statusPageOverrides(),
-    ),
-    // A caixa "VAGA RESERVADA". O herói da troca fica de fora: o selo
-    // "aguardando" do avatar de quem entra é pílula cheia do âmbar cru com
-    // pontos pretos por cima (fora deste ajuste; ver o relatório).
-    find
-        .ancestor(
-            of: find.text('VAGA RESERVADA'), matching: find.byType(Container))
-        .first,
-    [Icons.lock_clock_outlined, 'VAGA RESERVADA'],
-  ),
-  _Screen(
-    'Substituição: acompanhamento, cancelar a troca',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentSubstitutionStatusPage(
-        tournamentId: 't1',
-        inviteId: 'invite-1',
-      ),
-      _statusPageOverrides(),
-    ),
-    find.widgetWithText(OutlinedButton, 'Cancelar troca'),
-    ['Cancelar troca'],
-  ),
-  _Screen(
-    'Substituição: sucesso',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      TournamentSubstitutionSuccessPage(
-        invite: _invite(status: 'accepted', substitution: true),
-        registration: _registration(),
-      ),
-      [
-        ..._signedIn(),
-        registrationRosterProfilesProvider.overrideWith(
-          (ref, uids) async => const <String, AppUserProfile>{},
-        ),
-      ],
-    ),
-    find.byType(TournamentSubstitutionSuccessPage),
-    [Icons.check_rounded],
-  ),
+  // O acompanhamento da troca tem cores próprias, conferidas em
+  // `substitution_turn/substitution_turn_access_test.dart`.
   _Screen(
     'NexaSquad: indicação aplicada',
     (tester, theme) => _pumpPiece(
@@ -1532,22 +1479,6 @@ final _screens = <_Screen>[
     ['Não foi possível carregar a equipe.\nException: falhou'],
   ),
 ];
-
-List<Override> _statusPageOverrides() => [
-      ..._signedIn(),
-      tournamentPartnerInviteProvider('invite-1').overrideWith(
-        (ref) => Stream.value(_invite(substitution: true)),
-      ),
-      myTournamentRegistrationsProvider.overrideWith(
-        (ref) => Stream.value([_registration()]),
-      ),
-      registrationRosterProfilesProvider.overrideWith(
-        (ref, uids) async => const <String, AppUserProfile>{},
-      ),
-      tournamentPartnerInviteServiceProvider.overrideWithValue(
-        _FakeInviteService(),
-      ),
-    ];
 
 MyTournamentRegistration _trioRegistration() => _registration(
       participantUids: const ['me', 'ana', 'bia'],

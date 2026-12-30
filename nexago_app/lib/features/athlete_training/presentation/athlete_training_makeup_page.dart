@@ -1,24 +1,33 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
 
-import '../../../core/layout/nexa_content_width.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/formatting/app_date_format.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme_colors.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../arena/domain/aulas/arena_class_logic.dart';
-import '../../arena/presentation/aulas/widgets/arena_class_atoms.dart';
-import '../../professor_links/presentation/widgets/professor_links_ui.dart';
-import '../../professor_mode/presentation/availability/availability_widgets.dart';
-import '../../professor_mode/presentation/widgets/professor_students_widgets.dart';
+import '../../athlete/domain/agenda/agenda_pass_actions.dart';
+import '../../athlete/domain/agenda/athlete_agenda_logic.dart';
+import '../../athlete/presentation/widgets/agenda_pass/agenda_pass_action_runner.dart';
+import '../../professor_links/application/professor_links_providers.dart';
 import '../application/athlete_training_providers.dart';
-import '../domain/athlete_training.dart';
 import '../domain/class_presence.dart';
+import '../domain/makeup_stack.dart';
 import '../infrastructure/class_presence_repository.dart';
+import 'widgets/makeup/makeup_button.dart';
+import 'widgets/makeup/makeup_frame.dart';
+import 'widgets/makeup/makeup_look.dart';
+import 'widgets/makeup/makeup_picker.dart';
+import 'widgets/makeup/makeup_receipt_view.dart';
+import 'widgets/makeup/makeup_scroll.dart';
+import 'widgets/makeup/makeup_states.dart';
 
-/// T7 · Escolher reposição: aulas do mesmo nível na mesma arena, com vaga,
-/// onde o crédito pode ser usado. Lotada = entrar na fila da turma.
+/// T7 · Escolher reposição, no desenho "Turmas": uma pilha de cartões, um por
+/// turma do mesmo nível na mesma arena, sobre o vale do crédito. Lotada =
+/// entrar na fila da turma.
 class AthleteTrainingMakeupPage extends ConsumerStatefulWidget {
   const AthleteTrainingMakeupPage({super.key, this.creditId});
 
@@ -33,391 +42,398 @@ class AthleteTrainingMakeupPage extends ConsumerStatefulWidget {
 class _AthleteTrainingMakeupPageState
     extends ConsumerState<AthleteTrainingMakeupPage> {
   String? _creditId;
+
+  /// A aula escolhida (`sessionId`); `null` = a sugerida.
   String? _selected;
-  bool _saving = false;
+  bool _isSending = false;
   String? _error;
 
-  ClassMakeupCredit? _credit(List<ClassMakeupCredit> credits) {
-    if (credits.isEmpty) return null;
-    final wanted = _creditId ?? widget.creditId;
-    return credits.firstWhere(
-      (c) => c.creditId == wanted,
-      orElse: () => credits.first,
-    );
+  /// As turmas em cuja fila entrou nesta tela.
+  Set<String> _waiting = const {};
+
+  /// A reposição marcada: a tela vira o comprovante.
+  MakeupReceipt? _receipt;
+
+  String? get _wantedCredit => _creditId ?? widget.creditId;
+
+  /// O crédito pedido; sem pedido, o que vence primeiro. Um pedido que sumiu
+  /// não vira outro calado: pode ser de outra arena.
+  ClassMakeupCredit? _creditOf(List<ClassMakeupCredit> credits) {
+    final wanted = _wantedCredit;
+    return wanted == null
+        ? credits.firstOrNull
+        : credits.where((c) => c.creditId == wanted).firstOrNull;
   }
 
-  /// Seleção padrão: a primeira com vaga do mesmo professor, senão a primeira
-  /// com vaga.
-  ClassMakeupOption? _selectedOption(List<ClassMakeupOption> options) {
-    for (final o in options) {
-      if (o.sessionId == _selected) return o;
-    }
-    final open = options.where((o) => !o.full).toList();
-    if (open.isEmpty) return null;
-    return open.firstWhere((o) => o.sameTeacher, orElse: () => open.first);
-  }
-
-  Future<void> _submit(ClassMakeupCredit credit, ClassMakeupOption o) async {
+  void _pick(ClassMakeupOption option) {
+    // Um arrasto pode terminar com a resposta a caminho.
+    if (_isSending) return;
     setState(() {
-      _saving = true;
+      _selected = option.sessionId;
       _error = null;
     });
-    final repo = ref.read(classPresenceRepositoryProvider);
+  }
+
+  void _pickCredit(String id) {
+    if (_isSending) return;
+    setState(() {
+      _creditId = id;
+      _selected = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _book(
+    ClassMakeupCredit credit,
+    ClassMakeupOption lesson,
+    List<ClassMakeupCredit> credits,
+  ) => _send(credit, lesson, () async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    await ref
+        .read(classPresenceRepositoryProvider)
+        .bookMakeup(creditId: credit.creditId, sessionId: lesson.sessionId);
+    refreshAthleteClassPresenceIn(container);
+    if (!mounted) return;
+    setState(
+      () => _receipt = MakeupReceipt(
+        credit: credit,
+        lesson: lesson,
+        remaining: [
+          for (final c in credits)
+            if (c.creditId != credit.creditId) c,
+        ],
+      ),
+    );
+    _announce('Reposição marcada: ${makeupOptionWhen(lesson)}.');
+  });
+
+  Future<void> _joinQueue(ClassMakeupCredit credit, ClassMakeupOption lesson) =>
+      _send(credit, lesson, () async {
+        await ref
+            .read(classPresenceRepositoryProvider)
+            .joinWaitlist(creditId: credit.creditId, classId: lesson.classId);
+        if (!mounted) return;
+        setState(() => _waiting = {..._waiting, lesson.classId});
+        ref.invalidate(athleteClassMakeupOptionsProvider(credit.creditId));
+        _announce('Você entrou na fila. A arena avisa quando abrir vaga.');
+      });
+
+  /// Trava a tela durante [action] e mostra a falha junto do botão.
+  Future<void> _send(
+    ClassMakeupCredit credit,
+    ClassMakeupOption lesson,
+    Future<void> Function() action,
+  ) async {
+    if (_isSending) return;
+    setState(() {
+      _isSending = true;
+      _error = null;
+      // As vagas podem mudar no caminho; a escolha, não.
+      _creditId = credit.creditId;
+      _selected = lesson.sessionId;
+    });
     try {
-      final String message;
-      if (o.full) {
-        final already = await repo.joinWaitlist(
-            creditId: credit.creditId, classId: o.classId);
-        message = already
-            ? 'Você já está na fila desta turma.'
-            : 'Você entrou na fila. A arena avisa quando abrir vaga.';
-      } else {
-        await repo.bookMakeup(
-            creditId: credit.creditId, sessionId: o.sessionId);
-        message = 'Reposição marcada: ${makeupOptionWhen(o)}.';
-      }
-      refreshAthleteClassPresence(ref);
-      ref.invalidate(athleteClassMakeupOptionsProvider(credit.creditId));
-      if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-      if (!o.full) popOrGo(context, AppRoutes.athleteTrainingClasses);
+      await action();
     } on ClassPresenceException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      _fail(credit, makeupBookingError(e.message));
+    } on Exception catch (e) {
+      _fail(
+        credit,
+        friendlyErrorMessage(
+          e,
+          action: lesson.full
+              ? 'Não foi possível entrar na fila'
+              : 'Não foi possível marcar a reposição',
+          logReason: 'training_makeup',
+        ),
+      );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _isSending = false);
     }
   }
 
+  void _fail(ClassMakeupCredit credit, String message) {
+    if (!mounted) return;
+    setState(() => _error = message);
+    // A vaga pode ter acabado, ou a resposta se perdeu com a aula já marcada:
+    // turmas, créditos e agenda voltam do servidor.
+    refreshAthleteClassPresence(ref);
+    ref.invalidate(athleteClassMakeupOptionsProvider(credit.creditId));
+  }
+
+  void _reload(ClassMakeupCredit credit) {
+    ref.invalidate(athleteClassCreditsLoadProvider);
+    ref.invalidate(athleteClassMakeupOptionsProvider(credit.creditId));
+  }
+
+  void _announce(String text) => unawaited(
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      text,
+      Directionality.of(context),
+    ),
+  );
+
+  /// O `pop` do roteador não passa pelo `PopScope`; a trava é aqui também.
+  void _back() {
+    if (!_isSending) popOrGo(context, AppRoutes.athleteTrainingClasses);
+  }
+
+  /// Volta para "Minhas aulas" se veio de lá; senão, abre no lugar desta.
+  void _openMyClasses() {
+    final router = GoRouter.of(context);
+    final matches = router.routerDelegate.currentConfiguration.matches;
+    final isBehind =
+        matches.length > 1 &&
+        matches[matches.length - 2].matchedLocation ==
+            AppRoutes.athleteTrainingClasses;
+    if (isBehind) {
+      // O detalhe da aula abre por cima de Minhas aulas sem o roteador saber:
+      // fecha tudo até a página dela.
+      final here = ModalRoute.of(context);
+      Navigator.of(
+        context,
+      ).popUntil((route) => route != here && route.settings is Page);
+      return;
+    }
+    unawaited(
+      router.pushReplacementNamed(AppRouteNames.athleteTrainingClasses),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final creditsAsync = ref.watch(athleteClassCreditsProvider);
-    final credits = creditsAsync.valueOrNull;
-    final credit = credits == null ? null : _credit(credits);
-    final options = credit == null
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_isSending,
+    child: switch (_receipt) {
+      final receipt? => _receiptFrame(receipt),
+      null => _pickingFrame(),
+    },
+  );
+
+  Widget _receiptFrame(MakeupReceipt receipt) {
+    final item = mapClassEntryToAgendaItem(receipt.entry);
+    VoidCallback? shortcut(AgendaPassActionKind kind, {required bool isOn}) =>
+        item == null || !isOn
         ? null
-        : ref.watch(athleteClassMakeupOptionsProvider(credit.creditId));
-    final list = options?.valueOrNull;
-    final picked = list == null ? null : _picked(list);
-
-    final subtitle = credit == null
-        ? 'REPOSIÇÃO'
-        : '${credits!.length} ${credits.length == 1 ? 'CRÉDITO' : 'CRÉDITOS'}'
-            ' · VÁLIDO ATÉ ${classDayMonthLabel(credit.expiresOn).toUpperCase()}';
-
-    return ProfessorLinksScaffold(
-      title: 'Escolher reposição',
-      subtitle: subtitle,
-      onBack: () => popOrGo(context, AppRoutes.athleteTrainingClasses),
-      body: Column(
-        children: [
-          Expanded(
-            child: NexaReadableInset(
-                builder: (_, inset) => ListView(
-                      padding:
-                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
-                      children: [
-                        if (credits == null)
-                          const _Loading()
-                        else if (credit == null)
-                          const ProfessorLinksCard(
-                            key: Key('training-makeup-no-credit'),
-                            child: ProfessorMutedText(
-                              'Você não tem crédito de reposição. Avisando que não vai '
-                              'com antecedência, a aula perdida vira um crédito.',
-                            ),
-                          )
-                        else ...[
-                          if (credits.length > 1) ...[
-                            _CreditChips(
-                              credits: credits,
-                              selected: credit.creditId,
-                              onChanged: (id) => setState(() {
-                                _creditId = id;
-                                _selected = null;
-                              }),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          _Intro(credit: credit),
-                          const SizedBox(height: 12),
-                          if (options == null ||
-                              options.isLoading && list == null)
-                            const _Loading()
-                          else if (options.hasError && list == null)
-                            ProfessorLinksNote(
-                              options.error is ClassPresenceException
-                                  ? (options.error! as ClassPresenceException)
-                                      .message
-                                  : 'Não foi possível carregar as turmas.',
-                              tone: ProfessorLinksNoteTone.red,
-                            )
-                          else if (list!.isEmpty)
-                            const ProfessorLinksCard(
-                              key: Key('training-makeup-empty'),
-                              child: ProfessorMutedText(
-                                'Nenhuma turma do seu nível com aula até o crédito '
-                                'vencer. Fale com a arena.',
-                              ),
-                            )
-                          else
-                            for (final o in list) ...[
-                              _OptionRow(
-                                option: o,
-                                selected: picked?.sessionId == o.sessionId,
-                                onTap: () =>
-                                    setState(() => _selected = o.sessionId),
-                              ),
-                              const SizedBox(height: 8),
-                            ],
-                          if (_error != null) ...[
-                            const SizedBox(height: 4),
-                            ProfessorLinksNote(_error!,
-                                tone: ProfessorLinksNoteTone.red),
-                          ],
-                        ],
-                      ],
-                    )),
-          ),
-          if (credit != null && list != null && list.isNotEmpty)
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('training-makeup-submit'),
-                label: picked == null
-                    ? 'Escolha uma turma'
-                    : picked.full
-                        ? 'Entrar na fila da turma'
-                        : 'Repor em ${makeupOptionWhen(picked)}',
-                loading: _saving,
-                onPressed:
-                    picked == null ? null : () => _submit(credit, picked),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// O que o botão vai fazer: a escolhida (pode ser lotada → fila).
-  ClassMakeupOption? _picked(List<ClassMakeupOption> list) =>
-      _selectedOption(list);
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(color: AppColors.brand)),
-      );
-}
-
-class _Intro extends StatelessWidget {
-  const _Intro({required this.credit});
-
-  final ClassMakeupCredit credit;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final level = classLevelLabel(credit.level);
-    final turmas = level.isEmpty ? 'Turmas' : 'Turmas do nível $level';
-    return Text(
-      '$turmas na ${credit.arenaName} com vaga. A reposição não muda sua '
-      'turma fixa.',
-      style: AppTypography.bodyS.copyWith(
-        fontSize: 12.5,
-        height: 1.45,
-        color: ProfessorLinksStyle.dim(colors),
-      ),
-    );
-  }
-}
-
-class _CreditChips extends StatelessWidget {
-  const _CreditChips({
-    required this.credits,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final List<ClassMakeupCredit> credits;
-  final String selected;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (i, c) in credits.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
-            AvailabilityChoiceChip(
-              key: Key('training-makeup-credit-${c.creditId}'),
-              label: '${c.className} · até ${classDayMonthLabel(c.expiresOn)}',
-              selected: c.creditId == selected,
-              onTap: () => onChanged(c.creditId),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _OptionRow extends StatelessWidget {
-  const _OptionRow({
-    required this.option,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final ClassMakeupOption option;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final o = option;
-    final who = [
-      trainingFirstName(o.teacherName),
-      if (o.sameTeacher) 'seu professor',
-    ].where((s) => s.isNotEmpty).join(' · ');
-    final spots = o.full
-        ? 'LOTADA'
-        : o.spotsLeft == 1
-            ? '1 VAGA'
-            : '${o.spotsLeft} VAGAS';
-    return ProfessorLinksCard(
-      key: Key('training-makeup-option-${o.sessionId}'),
-      padding: const EdgeInsets.all(13),
-      onTap: onTap,
-      borderColor: selected ? AppColors.brand.withValues(alpha: 0.5) : null,
-      backgroundColor:
-          selected ? AppColors.brand.withValues(alpha: 0.08) : null,
-      child: Opacity(
-        opacity: o.full && !selected ? 0.6 : 1,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 50,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trainingWeekdayDay(o.date),
-                    style: ProfessorLinksStyle.mono(
-                      9.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  ),
-                  Text(
-                    o.startTime,
-                    style:
-                        ProfessorLinksStyle.mono(14, color: colors.onSurface),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    o.className,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ProfessorLinksStyle.display(
-                      13.5,
-                      weight: FontWeight.w700,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  if (who.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        ArenaClassAvatar(
-                          initials: arenaClassInitials(o.teacherName),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            who,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodyS.copyWith(
-                              fontSize: 11.5,
-                              color: ProfessorLinksStyle.dim(colors),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  spots,
-                  style: ProfessorLinksStyle.mono(
-                    10,
-                    color:
-                        colors.readableTone(o.full ? colors.live : colors.win),
-                  ),
-                ),
-                if (o.full) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    'Entrar na fila',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11,
-                      color: colors.brandText,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  width: 2,
-                  color: selected
-                      ? AppColors.brand
-                      : ProfessorLinksStyle.line2(colors),
-                ),
-              ),
-              alignment: Alignment.center,
-              child: selected
-                  ? Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: AppColors.brand,
-                        shape: BoxShape.circle,
-                      ),
-                    )
-                  : null,
-            ),
-          ],
+        : () => unawaited(runAgendaPassAction(context, ref, item, kind));
+    return MakeupFrame(
+      title: null,
+      onBack: _back,
+      body: MakeupReceiptView(receipt: receipt),
+      footer: MakeupReceiptFooter(
+        onDirections: shortcut(
+          AgendaPassActionKind.directions,
+          isOn: item != null && agendaItemHasVenue(item),
         ),
+        onCalendar: shortcut(
+          AgendaPassActionKind.addToCalendar,
+          isOn: item != null && agendaItemCalendarUrl(item) != null,
+        ),
+        onMyClasses: _openMyClasses,
       ),
+    );
+  }
+
+  Widget _pickingFrame() {
+    final loaded = ref.watch(athleteClassCreditsLoadProvider);
+    final credits = loaded.valueOrNull;
+    if (credits == null) {
+      return loaded.hasError && !loaded.isLoading
+          ? _failed(
+              loaded.error,
+              'Não foi possível carregar seus créditos.',
+              () => ref.invalidate(athleteClassCreditsLoadProvider),
+            )
+          : _still(const MakeupLoadingPile());
+    }
+    final credit = _creditOf(credits);
+    if (credit == null) {
+      return _wantedCredit == null
+          ? _still(const MakeupNoCredit(), action: MakeupAction.myClasses)
+          : _goneFrame(credits.firstOrNull);
+    }
+    return _optionsFrame(credits, credit);
+  }
+
+  Widget _optionsFrame(
+    List<ClassMakeupCredit> credits,
+    ClassMakeupCredit credit,
+  ) {
+    final provider = athleteClassMakeupOptionsProvider(credit.creditId);
+    final loaded = ref.watch(provider);
+    final options = loaded.valueOrNull;
+    if (options == null) {
+      return loaded.hasError && !loaded.isLoading
+          ? _voucherFrame(
+              credits,
+              credit,
+              key: const Key('training-makeup-failed'),
+              title: _failureText(
+                loaded.error,
+                'Não foi possível carregar as turmas.',
+              ),
+              action: MakeupAction.retry,
+              onTap: () => _reload(credit),
+            )
+          : _still(const MakeupLoadingPile());
+    }
+    if (options.isEmpty) {
+      return _voucherFrame(
+        credits,
+        credit,
+        key: const Key('training-makeup-empty'),
+        title: 'Nenhuma turma do seu nível com aula até o crédito vencer.',
+        detail: 'Fale com a arena.',
+        action: MakeupAction.myClasses,
+        onTap: _openMyClasses,
+      );
+    }
+    return _pileFrame(credits, credit, options);
+  }
+
+  Widget _pileFrame(
+    List<ClassMakeupCredit> credits,
+    ClassMakeupCredit credit,
+    List<ClassMakeupOption> options,
+  ) {
+    final stack = buildMakeupStack(options);
+    final suggested = suggestedMakeup(options);
+    final chosen = options.where((o) => o.sessionId == _selected).firstOrNull;
+    // Tudo lotado: a primeira turma abre pronta para a fila.
+    final picked = chosen ?? suggested ?? stack.first.entryLesson;
+    final hasPick = chosen != null || _selected == null;
+    final action = hasPick
+        ? buildMakeupAction(
+            picked,
+            suggested: suggested,
+            isWaiting: _waiting.contains(picked.classId),
+          )
+        : MakeupAction.pickAgain(picked);
+    return MakeupFrame(
+      onBack: _back,
+      body: MakeupPicker(
+        credits: credits,
+        credit: credit,
+        stack: stack,
+        picked: picked,
+        hasPick: hasPick,
+        waiting: _waiting,
+        today: calendarDateKey(ref.watch(professorLinksClockProvider)()),
+        isLocked: _isSending,
+        onCredit: _pickCredit,
+        onPick: _pick,
+      ),
+      footer: _footer(action, () => _run(action, credits, credit, picked)),
+    );
+  }
+
+  void _run(
+    MakeupAction action,
+    List<ClassMakeupCredit> credits,
+    ClassMakeupCredit credit,
+    ClassMakeupOption picked,
+  ) {
+    switch (action.kind) {
+      case MakeupActionKind.book:
+        unawaited(_book(credit, picked, credits));
+      case MakeupActionKind.joinQueue:
+        unawaited(_joinQueue(credit, picked));
+      case MakeupActionKind.pickOther:
+        // De volta à sugerida.
+        setState(() {
+          _selected = null;
+          _error = null;
+        });
+      case MakeupActionKind.myClasses:
+        _openMyClasses();
+      case MakeupActionKind.retry:
+        _reload(credit);
+    }
+  }
+
+  /// O vale com um recado no lugar da pilha; com outro crédito, dá para trocar.
+  Widget _voucherFrame(
+    List<ClassMakeupCredit> credits,
+    ClassMakeupCredit credit, {
+    required Key key,
+    required String title,
+    required MakeupAction action,
+    required VoidCallback onTap,
+    String? detail,
+  }) => MakeupFrame(
+    onBack: _back,
+    body: MakeupEmptyView(
+      key: key,
+      credits: credits,
+      credit: credit,
+      today: calendarDateKey(ref.watch(professorLinksClockProvider)()),
+      onCredit: _pickCredit,
+      title: title,
+      detail: detail,
+    ),
+    footer: _footer(action, onTap),
+  );
+
+  /// O crédito pedido já não existe: usado, vencido ou gasto por uma resposta
+  /// que se perdeu.
+  Widget _goneFrame(ClassMakeupCredit? other) => _still(
+    const MakeupBlankCard(
+      key: Key('training-makeup-gone'),
+      title: 'Este crédito já foi usado ou venceu.',
+      detail: 'Veja em Minhas aulas se a reposição está marcada.',
+    ),
+    action: other == null ? MakeupAction.myClasses : MakeupAction.otherCredit,
+    onTap: other == null ? null : () => _pickCredit(other.creditId),
+  );
+
+  Widget _failed(Object? error, String fallback, VoidCallback onRetry) =>
+      _still(
+        MakeupBlankCard(
+          key: const Key('training-makeup-failed'),
+          title: _failureText(error, fallback),
+        ),
+        action: MakeupAction.retry,
+        onTap: onRetry,
+      );
+
+  static String _failureText(Object? error, String fallback) =>
+      error is ClassPresenceException ? error.message : fallback;
+
+  /// Uma tela sem escolha: só o recado e, se houver, uma saída.
+  Widget _still(Widget child, {MakeupAction? action, VoidCallback? onTap}) =>
+      MakeupFrame(
+        onBack: _back,
+        body: MakeupScroll(
+          padding: const EdgeInsets.fromLTRB(
+            MakeupLook.margin,
+            8,
+            MakeupLook.margin,
+            0,
+          ),
+          child: child,
+        ),
+        footer: action == null
+            ? null
+            : _footer(action, onTap ?? _openMyClasses),
+      );
+
+  Widget _footer(MakeupAction action, VoidCallback onTap) {
+    final error = _error;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (error != null) ...[
+          MakeupErrorBand(error),
+          const SizedBox(height: 10),
+        ],
+        MakeupButton(
+          key: const Key('training-makeup-submit'),
+          action: action,
+          isBusy: _isSending,
+          onTap: onTap,
+        ),
+      ],
     );
   }
 }

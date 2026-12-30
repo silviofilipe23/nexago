@@ -159,7 +159,7 @@ class _AthleteTrainingHubPageState
           ref.invalidate(myProfessorsProvider);
           ref.invalidate(myClassChargesProvider);
           ref.invalidate(athleteTrainingPlansProvider);
-          ref.invalidate(athleteClassCreditsProvider);
+          ref.invalidate(athleteClassCreditsLoadProvider);
           refreshAthleteTrainingCenters(ref);
           await ref.read(myClassAgendaProvider.future);
         },

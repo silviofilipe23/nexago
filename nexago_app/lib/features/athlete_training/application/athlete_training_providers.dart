@@ -198,13 +198,20 @@ final athleteHasTrainingsProvider = Provider.autoDispose<bool>((ref) {
   return views != null && views.isNotEmpty;
 });
 
-/// Créditos de reposição disponíveis (`getMyClassCredits`). Falha = lista
-/// vazia (a tela de reposição mostra o próprio erro ao abrir as opções).
-final athleteClassCreditsProvider =
+/// Créditos de reposição disponíveis (`getMyClassCredits`), com a falha: a
+/// tela de reposição não pode dizer "sem crédito" quando faltou internet.
+final athleteClassCreditsLoadProvider =
     FutureProvider.autoDispose<List<ClassMakeupCredit>>((ref) async {
   if (ref.watch(professorLinksUidProvider).isEmpty) return const [];
+  return ref.read(classPresenceRepositoryProvider).fetchCredits();
+});
+
+/// Os mesmos créditos para as telas onde eles são um detalhe: falha = lista
+/// vazia. Para recarregar, invalidar o [athleteClassCreditsLoadProvider].
+final athleteClassCreditsProvider =
+    FutureProvider.autoDispose<List<ClassMakeupCredit>>((ref) async {
   try {
-    return await ref.read(classPresenceRepositoryProvider).fetchCredits();
+    return await ref.watch(athleteClassCreditsLoadProvider.future);
   } catch (_) {
     return const [];
   }
@@ -219,7 +226,14 @@ final athleteClassMakeupOptionsProvider = FutureProvider.autoDispose
 /// Depois de uma ação na aula: agenda, histórico e créditos voltam do servidor.
 void refreshAthleteClassPresence(WidgetRef ref) {
   ref.invalidate(myClassAgendaProvider);
-  ref.invalidate(athleteClassCreditsProvider);
+  ref.invalidate(athleteClassCreditsLoadProvider);
+}
+
+/// O mesmo, para uma resposta que chega depois de a tela fechar: ali o `ref`
+/// já não serve.
+void refreshAthleteClassPresenceIn(ProviderContainer container) {
+  container.invalidate(myClassAgendaProvider);
+  container.invalidate(athleteClassCreditsLoadProvider);
 }
 
 /// Onde o atleta está, para ordenar professores por distância: GPS só se a

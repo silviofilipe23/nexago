@@ -1638,8 +1638,3 @@ abstract final class AppRouteNames {
   static const String organizerPublicProfilePreview =
       'organizerPublicProfilePreview';
 }
-
-/// Tela de acompanhamento da substituição (`AppRoutes.tournamentSubstitutionStatus`)
-/// já está registrada no GoRouter (Task 6) — o passo 2 do wizard
-/// (`tournament_substitution_pick_page.dart`) navega pra ela depois do envio.
-const bool kSubstitutionStatusRouteReady = true;

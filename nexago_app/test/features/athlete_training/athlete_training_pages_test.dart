@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
@@ -229,6 +230,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   setUpAll(() async {
+    await initializeDateFormatting('pt_BR');
     await initializeNexagoEventTimezone();
   });
 
@@ -463,24 +465,36 @@ void main() {
           privates: [_private('l1', DateTime.utc(2026, 10, 24, 12))],
         ),
       );
+      // A próxima à frente e a particular na borda de trás.
       expect(find.byKey(const Key('training-classes-row-n1')), findsOneWidget);
-      expect(find.byKey(const Key('training-classes-row-l1')), findsOneWidget);
+      expect(find.byKey(const Key('training-classes-edge-l1')), findsOneWidget);
       expect(find.byKey(const Key('training-classes-row-h1')), findsNothing);
-      expect(find.text('O professor ainda vai confirmar o horário.'),
-          findsOneWidget);
 
+      await tester.tap(find.byKey(const Key('training-classes-filter')));
+      await _settle(tester);
       await tester.tap(find.byKey(const Key('training-filter-Paula')));
       await _settle(tester);
       expect(find.byKey(const Key('training-classes-row-n1')), findsNothing);
       expect(find.byKey(const Key('training-classes-row-l1')), findsOneWidget);
+      expect(
+        find.text('O professor ainda vai confirmar o horário.'),
+        findsOneWidget,
+      );
 
+      await tester.tap(find.byKey(const Key('training-classes-filter')));
+      await _settle(tester);
       await tester.tap(find.byKey(const Key('training-filter-all')));
+      await _settle(tester);
       await tester.tap(find.text('Histórico'));
       await _settle(tester);
+      // Um carimbo por aula (h1 vem de duas janelas) e a última aberta.
+      expect(find.text('2 AULAS EM 1 MÊS'), findsOneWidget);
       expect(find.byKey(const Key('training-classes-row-h1')), findsOneWidget);
+      expect(find.text('Falta avisada'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('training-history-cell-h2')));
+      await _settle(tester);
       expect(find.byKey(const Key('training-classes-row-h2')), findsOneWidget);
-      expect(find.text('FALTA AVISADA'), findsOneWidget);
-      expect(find.text('PRESENTE'), findsOneWidget);
+      expect(find.text('Presente'), findsOneWidget);
     });
   });
 

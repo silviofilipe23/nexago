@@ -20,9 +20,13 @@ import 'not_going_layout.dart';
 /// Fecha com o id do crédito quando o atleta vai escolher a reposição, e com
 /// `null` em qualquer outra saída.
 class TrainingNotGoingSheet extends ConsumerStatefulWidget {
-  const TrainingNotGoingSheet({super.key, required this.training});
+  const TrainingNotGoingSheet({super.key, required this.training, this.after});
 
   final TrainingSession training;
+
+  /// Um "Vou" ainda a caminho: o aviso só sai depois dele, para ser a última
+  /// palavra.
+  final Future<void>? after;
 
   @override
   ConsumerState<TrainingNotGoingSheet> createState() =>
@@ -84,14 +88,15 @@ class _TrainingNotGoingSheetState extends ConsumerState<TrainingNotGoingSheet> {
       _error = null;
     });
     try {
-      final outcome = await ref
-          .read(classPresenceRepositoryProvider)
-          .respond(
-            sessionId: widget.training.id,
-            going: false,
-            reason: _reason,
-            message: _message.text,
-          );
+      final repository = ref.read(classPresenceRepositoryProvider);
+      final message = _message.text;
+      await widget.after;
+      final outcome = await repository.respond(
+        sessionId: widget.training.id,
+        going: false,
+        reason: _reason,
+        message: message,
+      );
       if (mounted) _showResult(outcome, kind);
     } on ClassPresenceException catch (e) {
       if (mounted) _showError(e.message);

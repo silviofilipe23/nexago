@@ -681,7 +681,13 @@ void main() {
 
       expect(repo.calls.first, 'respond s1 not_going health Torci o pé');
       // O resultado aparece na folha antes de ela dar lugar à reposição.
-      expect(find.text('crédito de reposição'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('training-not-going-sheet')),
+          matching: find.text('crédito de reposição'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Escolher reposição'), findsNothing);
       await tester.pump(const Duration(milliseconds: 900));
       await _settle(tester);
@@ -706,14 +712,20 @@ void main() {
       expect(find.byKey(const Key('training-credit-no')), findsOneWidget);
       expect(find.byKey(const Key('training-not-going-makeup')), findsNothing);
       await _tap(tester, find.byKey(const Key('training-not-going-notify')));
-      expect(find.text('Em cima da hora não gera crédito'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('training-not-going-sheet')),
+          matching: find.text('Em cima da hora não gera crédito'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const Key('training-not-going-pick-makeup')),
         findsNothing,
       );
       await _tap(tester, find.byKey(const Key('training-not-going-done')));
       expect(find.byKey(const Key('training-not-going-sheet')), findsNothing);
-      expect(find.text('Você avisou que não vai'), findsOneWidget);
+      expect(find.text('VOCÊ AVISOU QUE NÃO VAI'), findsOneWidget);
     });
 
     testWidgets('depois do não vou com crédito: link para a reposição', (
@@ -729,15 +741,12 @@ void main() {
         location: AppRoutes.athleteTrainingClasses,
         repo: repo,
       );
-      expect(
-        find.text('+1 crédito de reposição · escolher horário'),
-        findsOneWidget,
-      );
+      expect(find.text('crédito de reposição'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-row-status-s1')));
       expect(find.text('Escolher reposição'), findsOneWidget);
     });
 
-    testWidgets('vou direto da linha', (tester) async {
+    testWidgets('vou direto do canhoto, com tempo de desfazer', (tester) async {
       final repo = _FakeRepo(_Store([_class('s1', '2026-10-22')]));
       await _pump(
         tester,
@@ -745,8 +754,12 @@ void main() {
         repo: repo,
       );
       await _tap(tester, find.byKey(const Key('training-row-going-s1')));
+      expect(find.text('PRESENÇA CONFIRMADA'), findsOneWidget);
+      expect(repo.calls, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await _settle(tester);
       expect(repo.calls, ['respond s1 going - -']);
-      expect(find.text('Presença confirmada'), findsOneWidget);
+      expect(find.text('PRESENÇA CONFIRMADA'), findsOneWidget);
     });
   });
 
@@ -772,7 +785,10 @@ void main() {
       expect(find.text('Lotada'), findsOneWidget);
       expect(find.text('Repor em Ter 27 · 20:00'), findsOneWidget);
 
-      await _tap(tester, find.byKey(const Key('training-makeup-class-class_o1')));
+      await _tap(
+        tester,
+        find.byKey(const Key('training-makeup-class-class_o1')),
+      );
       expect(find.text('Repor em Sáb 24 · 08:00'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-makeup-submit')));
       expect(repo.calls, contains('book cr1 o1'));
@@ -785,7 +801,10 @@ void main() {
         location: AppRoutes.athleteTrainingMakeup,
         repo: repo,
       );
-      await _tap(tester, find.byKey(const Key('training-makeup-class-class_o3')));
+      await _tap(
+        tester,
+        find.byKey(const Key('training-makeup-class-class_o3')),
+      );
       expect(find.text('Entrar na fila da turma'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-makeup-submit')));
       expect(repo.calls, contains('waitlist cr1 class_o3'));

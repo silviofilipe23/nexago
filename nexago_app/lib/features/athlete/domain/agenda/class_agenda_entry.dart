@@ -81,6 +81,33 @@ class ClassAgendaEntry {
   bool get isTeacher => role == 'teacher';
   bool get isCanceled => status == 'canceled';
 
+  /// A mesma aula com "Vou" respondido, enquanto a resposta não volta do
+  /// servidor. Como lá, desfaz a falta justificada que o "Não vou" deixou.
+  ClassAgendaEntry asGoing() => ClassAgendaEntry(
+        sessionId: sessionId,
+        arenaId: arenaId,
+        arenaName: arenaName,
+        classId: classId,
+        className: className,
+        teacherName: teacherName,
+        courtName: courtName,
+        date: date,
+        startTime: startTime,
+        endTime: endTime,
+        startAt: startAt,
+        status: status,
+        role: role,
+        kind: kind,
+        myMark: myMark == 'excused' ? null : myMark,
+        studentCount: studentCount,
+        canManageLessons: canManageLessons,
+        classType: classType,
+        sport: sport,
+        myRsvp: 'going',
+        checkedIn: checkedIn,
+        makeupNoticeHours: makeupNoticeHours,
+      );
+
   factory ClassAgendaEntry.fromMap(Map<String, Object?> map) {
     String s(String key, [String fallback = '']) {
       final v = map[key];

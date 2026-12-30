@@ -23,7 +23,8 @@ import 'class_charge_entry.dart';
 import 'teacher_class_roster.dart';
 
 /// Aulas da arena do atleta (aluno, encaixe ou professor) — `getMyClassAgenda`.
-/// Falha vira lista vazia: a agenda segue com o resto.
+/// Falha vira lista vazia: a agenda segue com o resto. Ao recarregar, a falha
+/// mantém as aulas que já estavam na tela (a mesma lista).
 final myClassAgendaProvider =
     FutureProvider.autoDispose<List<ClassAgendaEntry>>((ref) async {
   final uid = ref.watch(authProvider).valueOrNull?.uid;
@@ -31,7 +32,9 @@ final myClassAgendaProvider =
   try {
     return await ref.read(classAgendaRepositoryProvider).fetchMyClasses();
   } catch (_) {
-    return const [];
+    // Só no recarregar: se quem entrou mudou, as aulas são de outra conta.
+    final before = ref.state;
+    return before.isRefreshing ? before.valueOrNull ?? const [] : const [];
   }
 });
 

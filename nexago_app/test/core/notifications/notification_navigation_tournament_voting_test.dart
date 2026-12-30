@@ -153,6 +153,10 @@ void main() {
             builder: (_, _) => const Scaffold(body: Text('descobrir')),
           ),
           GoRoute(
+            path: AppRoutes.authLoading,
+            builder: (_, _) => const Scaffold(body: Text('abertura')),
+          ),
+          GoRoute(
             path: AppRoutes.tournamentDetail,
             builder: (_, _) => const Scaffold(body: Text('torneio')),
             routes: [
@@ -194,8 +198,15 @@ void main() {
       await navigation;
       await tester.pumpAndSettle();
 
+      // Toda abertura passa pela tela de carregamento; ao sair, ela leva ao
+      // destino guardado.
+      expect(find.text('abertura'), findsOneWidget);
+      final pending = ref.read(pendingDeepLinkPathProvider);
+      expect(pending, isNotNull);
+      router.go(pending!);
+      await tester.pumpAndSettle();
+
       expect(find.text('votacao:t1:ini-m'), findsOneWidget);
-      expect(ref.read(pendingDeepLinkPathProvider), isNull);
     },
   );
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,8 +22,8 @@ import 'widgets/auth_loading_credential/credential_clock.dart';
 import 'widgets/auth_loading_credential/credential_handoff.dart';
 import 'widgets/auth_loading_credential/credential_screen.dart';
 
-/// Loading pós-login: a credencial da pessoa, picotada a cada passo real do
-/// carregamento. Fica o piso de [kPostLoginBootstrapMinDuration] ou até o
+/// Loading de toda abertura do app e de todo login: a credencial da pessoa,
+/// picotada a cada passo real do carregamento. Fica o piso de [kPostLoginBootstrapMinDuration] ou até o
 /// bootstrap concluir.
 class AuthLoadingPage extends ConsumerStatefulWidget {
   const AuthLoadingPage({super.key});
@@ -43,6 +44,10 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
   bool _running = false;
   bool _still = false;
 
+  /// Na abertura do app a sessão ainda está sendo lida: até lá a tela fica
+  /// na marca, igual à tela do sistema, e só então a credencial abre.
+  late bool _sessionSettled = !ref.read(authProvider).isLoading;
+
   /// A peça já está na camada da entrega: aqui sobra só o fundo.
   bool _handedOff = false;
 
@@ -57,7 +62,7 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startBootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
 
   @override
@@ -66,7 +71,7 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
     _still = MediaQuery.disableAnimationsOf(context);
     if (_still) {
       _clock.stop();
-    } else if (!_progress.hasFailed) {
+    } else if (_sessionSettled && !_progress.hasFailed) {
       _clock.run();
     }
   }
@@ -96,6 +101,29 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
 
   Future<void> _signOut() async {
     await ref.read(authServiceProvider).signOut();
+  }
+
+  Future<void> _open() async {
+    if (!_sessionSettled) {
+      final user = await _settledUser();
+      if (!mounted) return;
+      // Sem sessão o router já leva ao login: a credencial nem abre.
+      if (user == null) return;
+      setState(() {
+        _sessionSettled = true;
+        _identity = CredentialIdentity(accountName: user.displayName);
+      });
+      if (!_still) _clock.run();
+    }
+    await _startBootstrap();
+  }
+
+  Future<User?> _settledUser() async {
+    try {
+      return await ref.read(authProvider.future);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _startBootstrap() async {

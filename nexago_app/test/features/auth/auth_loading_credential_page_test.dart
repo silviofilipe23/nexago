@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +44,56 @@ void main() {
     expect(find.text('Atleta · Intermediário 1'), findsOneWidget);
     expect(find.text('BI'), findsOneWidget);
     await unmountLoadingPage(tester);
+  });
+
+  group('abertura do app, com a sessão ainda sendo lida', () {
+    Future<(StreamController<User?>, List<int>)> open(
+      WidgetTester tester,
+    ) async {
+      final session = StreamController<User?>();
+      addTearDown(session.close);
+      final loads = <int>[];
+      await pumpLoadingPage(
+        tester,
+        session: session.stream,
+        bootstrap: ({onProgress}) {
+          loads.add(loads.length);
+          return Completer<PostLoginBootstrapResult>().future;
+        },
+      );
+      return (session, loads);
+    }
+
+    testWidgets('a credencial só abre e carrega depois que a sessão chega', (
+      tester,
+    ) async {
+      final (session, loads) = await open(tester);
+
+      await advance(tester, 300);
+      expect(_screen(tester).clock.now, 0);
+      expect(_screen(tester).identity.accountName, isNull);
+      expect(loads, isEmpty);
+
+      session.add(MockUser(uid: 'u1', displayName: 'Bia Martins'));
+      await advance(tester, 300);
+      expect(_screen(tester).clock.now, greaterThan(0));
+      expect(_screen(tester).identity.accountName, 'Bia Martins');
+      expect(loads, hasLength(1));
+      await unmountLoadingPage(tester);
+    });
+
+    testWidgets('sem sessão a credencial não abre e nada carrega', (
+      tester,
+    ) async {
+      final (session, loads) = await open(tester);
+
+      session.add(null);
+      await advance(tester, 300);
+
+      expect(_screen(tester).clock.now, 0);
+      expect(loads, isEmpty);
+      await unmountLoadingPage(tester);
+    });
   });
 
   testWidgets('concluiu: vibra uma vez, vai ao destino e a peça se desfaz', (

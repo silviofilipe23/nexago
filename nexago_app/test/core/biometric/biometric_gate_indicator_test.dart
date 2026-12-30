@@ -27,7 +27,10 @@ Future<StreamController<AthleteProfile?>> _pumpGate(
   );
   addTearDown(container.dispose);
   await container.read(authProvider.future);
-  if (loaderOnScreen) container.read(sessionBootstrapProvider.notifier).reset();
+  // O bootstrap nasce pendente: fora da tela de abertura ele já concluiu.
+  if (!loaderOnScreen) {
+    container.read(sessionBootstrapProvider.notifier).markComplete();
+  }
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,

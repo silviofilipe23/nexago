@@ -109,7 +109,7 @@ Future<void> _tap(
 }
 
 void main() {
-  testWidgets('cold start com sessão: a reserva abre o detalhe', (
+  testWidgets('cold start com sessão: a reserva espera a tela de abertura', (
     tester,
   ) async {
     final (ref, router) = await _pumpApp(
@@ -133,8 +133,10 @@ void main() {
       ),
     );
 
-    expect(_location(router), '/booking/bk-1/details');
-    expect(ref.read(pendingDeepLinkPathProvider), isNull);
+    // Toda abertura passa pela tela de carregamento, que depois consome o
+    // destino guardado.
+    expect(_location(router), AppRoutes.authLoading);
+    expect(ref.read(pendingDeepLinkPathProvider), '/booking/bk-1/details');
   });
 
   testWidgets('aba do atleta: troca a aba da casca e abre o discover', (
@@ -144,6 +146,8 @@ void main() {
       tester,
       authStream: Stream<User?>.value(MockUser(uid: 'atleta-1')),
     );
+    // App já aberto: a tela de carregamento ficou para trás.
+    ref.read(sessionBootstrapProvider.notifier).markComplete();
 
     await _tap(
       tester,

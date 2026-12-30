@@ -28,6 +28,7 @@ import '../../domain/tournament_invite_announcer.dart';
 import '../../domain/tournament_partner_invite.dart';
 import '../../domain/tournament_partner_invite_providers.dart';
 import '../../domain/tournament_registration_logic.dart';
+import '../../domain/tournament_registration_navigation.dart';
 import '../../domain/tournament_registration_providers.dart';
 import '../widgets/registration_spot/registration_spot_view.dart';
 import '../widgets/registration_spot/spot_photo.dart';
@@ -67,6 +68,7 @@ class RegistrationWaitingPage extends ConsumerStatefulWidget {
     this.registrationId,
     this.inviteId,
     this.lgpdAccepted = false,
+    this.isFromHome = false,
   });
 
   final String tournamentId;
@@ -82,6 +84,9 @@ class RegistrationWaitingPage extends ConsumerStatefulWidget {
   final String? inviteId;
 
   final bool lgpdAccepted;
+
+  /// Aberta pela Início: fechar volta para lá.
+  final bool isFromHome;
 
   @override
   ConsumerState<RegistrationWaitingPage> createState() =>
@@ -162,9 +167,10 @@ class _RegistrationWaitingPageState
 
   // ── navegação ────────────────────────────────────────────────────────────
 
-  /// Sair do fluxo. **Nunca** um `pop`.
+  /// Sair do fluxo. Aberta pela Início, o que há embaixo é a própria Início,
+  /// e fechar volta para ela como estava.
   ///
-  /// A pilha real ao chegar aqui é `[…, parceiro, aguardando]`: a etapa 4
+  /// Vindo do wizard, **nunca** um `pop`: a pilha real ao chegar aqui é `[…, parceiro, aguardando]`: a etapa 4
   /// empurra o porteiro com `push` e o porteiro se substitui por esta tela.
   /// Um `pop` cairia exatamente na busca de parceiro, com o campo aberto —
   /// que é o que esta etapa existe para evitar. E não há passo a desfazer:
@@ -174,6 +180,14 @@ class _RegistrationWaitingPageState
   /// não reabre a busca por baixo. Por isso o cabeçalho mostra um "X", não
   /// uma seta.
   void _exit() {
+    if (widget.isFromHome) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.goNamed(AppRouteNames.discover);
+      }
+      return;
+    }
     context.goNamed(
       AppRouteNames.tournamentDetail,
       pathParameters: {'tournamentId': widget.tournamentId},
@@ -194,6 +208,7 @@ class _RegistrationWaitingPageState
       queryParameters: {
         'categoryId': widget.categoryId,
         if (widget.lgpdAccepted) 'lgpd': '1',
+        if (widget.isFromHome) ...registrationFromHomeParams,
       },
     );
   }

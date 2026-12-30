@@ -219,6 +219,17 @@ void main() {
       });
     }
 
+    for (final (kind, card, _) in cases.where(
+      (c) => c.$3.startsWith('/teste/inscricao/'),
+    )) {
+      testWidgets('${kind.name} diz que veio da Início', (tester) async {
+        await _tap(tester, card, kind);
+        await pumpPileTransition(tester);
+
+        expect(find.textContaining('from=home'), findsOneWidget);
+      });
+    }
+
     testWidgets('reservar leva ao mapa de quadras da aba Jogar', (
       tester,
     ) async {

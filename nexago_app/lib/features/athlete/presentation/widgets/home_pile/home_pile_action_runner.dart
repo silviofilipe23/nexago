@@ -294,7 +294,10 @@ Future<void> _runPending(
         context,
         AppRouteNames.tournamentRegistration,
         invite.tournamentId,
-        query: tournamentRegistrationWaitingParams(invite),
+        query: {
+          ...tournamentRegistrationWaitingParams(invite),
+          ...registrationFromHomeParams,
+        },
       );
     case (HomePileActionKind.openCenterInvite, _):
       unawaited(context.pushNamed(AppRouteNames.athleteTrainingAdd));
@@ -319,7 +322,10 @@ Future<void> _runRegistration(
         context,
         AppRouteNames.tournamentRegistration,
         progress.tournamentId,
-        query: registrationProgressResumeParams(progress),
+        query: {
+          ...registrationProgressResumeParams(progress),
+          ...registrationFromHomeParams,
+        },
       );
     case HomePileActionKind.cancelRegistration:
       await cancelHomePileRegistration(context, progress, onWaiting: onWaiting);

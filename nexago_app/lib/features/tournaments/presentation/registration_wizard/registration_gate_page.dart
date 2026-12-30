@@ -20,6 +20,7 @@ import '../../domain/tournament_discovery_providers.dart';
 import '../../domain/tournament_invite_announcer.dart';
 import '../../domain/tournament_partner_invite.dart';
 import '../../domain/tournament_partner_invite_providers.dart';
+import '../../domain/tournament_registration_navigation.dart';
 import '../../domain/tournament_registration_providers.dart';
 import '../../domain/tournament_uniform_selection.dart';
 
@@ -41,6 +42,7 @@ class RegistrationGatePage extends ConsumerStatefulWidget {
     this.lgpdAccepted = false,
     this.requestedStep,
     this.requestedStepWaitingOnly = false,
+    this.isFromHome = false,
   });
 
   final String tournamentId;
@@ -52,6 +54,9 @@ class RegistrationGatePage extends ConsumerStatefulWidget {
 
   /// O pedido veio de `?step=waiting` — ver [RegistrationStepInput].
   final bool requestedStepWaitingOnly;
+
+  /// Aberta pela Início. Só a espera da dupla usa, para saber aonde fechar.
+  final bool isFromHome;
 
   @override
   ConsumerState<RegistrationGatePage> createState() =>
@@ -212,7 +217,14 @@ class _RegistrationGatePageState extends ConsumerState<RegistrationGatePage> {
     };
 
     _navigated = true;
-    _replaceWith(name, queryParameters: params);
+    _replaceWith(
+      name,
+      queryParameters: {
+        ...params,
+        if (widget.isFromHome && step == RegistrationWizardStep.aguardando)
+          ...registrationFromHomeParams,
+      },
+    );
   }
 
   void _retry() {

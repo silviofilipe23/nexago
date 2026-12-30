@@ -48,6 +48,13 @@ void navigateToTournamentRegistrationSuccess(
   );
 }
 
+/// Marca, na rota da inscrição, que ela foi aberta pela Início: fechar a espera
+/// da dupla devolve o atleta para lá, e não para o torneio.
+const Map<String, String> registrationFromHomeParams = {'from': 'home'};
+
+bool registrationIsFromHome(Map<String, String> queryParameters) =>
+    queryParameters['from'] == registrationFromHomeParams['from'];
+
 /// Query params para [AppRouteNames.tournamentRegistration].
 Map<String, String> tournamentRegistrationQueryParams({
   String? categoryId,

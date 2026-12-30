@@ -137,6 +137,7 @@ void main() {
     bool lgpdAccepted = false,
     RegistrationWizardStep? requestedStep,
     bool requestedStepWaitingOnly = false,
+    bool isFromHome = false,
     AthleteProfile? profile,
     Stream<AthleteProfile?>? profileStream,
     Map<String, UserCategoryRegistration> registrations = const {},
@@ -179,6 +180,7 @@ void main() {
             lgpdAccepted: lgpdAccepted,
             requestedStep: requestedStep,
             requestedStepWaitingOnly: requestedStepWaitingOnly,
+              isFromHome: isFromHome,
           ),
         ),
         alvo(
@@ -543,6 +545,24 @@ void main() {
       expect(rotasAbertas, contains('consentimento'));
       expect(rotasAbertas, isNot(contains('aguardando')));
     });
+
+    for (final isFromHome in [true, false]) {
+      testWidgets('leva à espera que veio da Início ($isFromHome)', (
+        tester,
+      ) async {
+        await abrirPorteiro(
+          tester,
+          tournament: torneio([dupla()]),
+          categoryId: 'masc',
+          isFromHome: isFromHome,
+          convitesEnviados: [conviteEnviado()],
+        );
+        await tester.pumpAndSettle();
+
+        expect(rotasAbertas, contains('aguardando'));
+        expect(destinoQueryParams?['from'], isFromHome ? 'home' : null);
+      });
+    }
 
     testWidgets('step=waiting da rota antiga cai na tela de espera', (
       tester,

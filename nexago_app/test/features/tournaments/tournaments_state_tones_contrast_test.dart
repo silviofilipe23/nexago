@@ -1160,17 +1160,30 @@ final _screens = <_Screen>[
         TournamentRegistrationPixPage(args: _pixArgs()),
         _pixOverrides(),
       );
-      await tester.enterText(find.byType(TextField), '52998224725');
+      Future<void> tocarAcao() async {
+        await tester.tap(find.byKey(const Key('wallet-action')));
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      // Sem CPF no perfil: o botão pede o CPF e, com ele, gera.
+      await tocarAcao();
+      await tester.enterText(
+        find.byKey(const Key('wallet-document-field')),
+        '52998224725',
+      );
       await tester.pump();
-      await tester.ensureVisible(find.text('Gerar PIX'));
-      await tester.pump();
-      await tester.tap(find.text('Gerar PIX'));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 800));
+      await tocarAcao();
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(10)} do código'),
+        findsOneWidget,
+      );
     },
     find.byType(TournamentRegistrationPixPage),
-    ['${formatBRL(10)} de desconto pela indicação de embaixador'],
+    // A carteira usa tintas próprias, não os tons de estado: a conta do
+    // desconto e o resto do texto são medidos em `wallet_contrast_test.dart`.
+    const [],
   ),
   _Screen(
     'Wizard: consentimento LGPD',

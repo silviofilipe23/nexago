@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/router/routes.dart';
@@ -12,11 +11,8 @@ import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../../../core/ui/nexa_async_view.dart';
 import '../../arenas/data/payment_service.dart';
-import '../../arenas/domain/arena_booking_success_actions.dart';
 import '../../arenas/domain/payment_providers.dart';
 import '../../athlete/domain/tournament_access_providers.dart';
-import 'package:nexago_app/core/profiles/app_user_profile.dart';
-import '../data/tournament_partner_invite_service.dart';
 import '../data/tournament_registration_service.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_discovery_models.dart';
@@ -30,9 +26,10 @@ import '../domain/tournament_registration_pix_args.dart';
 import '../domain/tournament_registration_providers.dart';
 import '../domain/tournament_registration_success_args.dart';
 import '../domain/tournament_team_roster_logic.dart';
+import 'registration_wallet/registration_exits.dart';
+import 'registration_wallet/registration_wallet_page.dart';
 import 'widgets/registration_wizard/registration_wizard_notice.dart';
 import 'widgets/registration_wizard/registration_wizard_scaffold.dart';
-import 'widgets/tournament_registration/registration_cancellation_flow.dart';
 import 'widgets/tournament_registration/tournament_registration_cancellation_section.dart';
 import 'widgets/tournament_registration/tournament_registration_payment_step.dart';
 import 'widgets/tournament_registration/tournament_registration_roster_card.dart';
@@ -64,12 +61,18 @@ class TournamentRegistrationPaymentPage extends ConsumerStatefulWidget {
 }
 
 class _TournamentRegistrationPaymentPageState
-    extends ConsumerState<TournamentRegistrationPaymentPage> {
+    extends ConsumerState<TournamentRegistrationPaymentPage>
+    with RegistrationExits<TournamentRegistrationPaymentPage> {
+  @override
+  String get exitTournamentId => widget.tournamentId;
+  @override
+  String get exitRegistrationId => widget.registrationId;
+  @override
+  String? get exitCategoryId => widget.categoryId;
+
   String _paymentType = 'share';
   bool _paymentTypeInitialized = false;
   bool _submitting = false;
-  bool _contactingOrganizer = false;
-  bool _leavingTeam = false;
   bool _paidPopHandled = false;
 
   bool get _canPayFull => true;
@@ -132,34 +135,6 @@ class _TournamentRegistrationPaymentPageState
     );
   }
 
-  List<TournamentRosterMember> _teamRoster(
-    TournamentRegistrationSnapshot snap,
-  ) {
-    final profiles =
-        ref
-            .watch(
-              registrationRosterProfilesProvider(
-                rosterProfilesKey(snap.participantUids),
-              ),
-            )
-            .valueOrNull ??
-        const <String, AppUserProfile>{};
-    return buildTeamRoster(
-      participantUids: snap.participantUids,
-      captainUid: snap.captainUid,
-      myUid: ref.watch(authServiceProvider).currentUser?.uid,
-      nameByUid: {
-        for (final entry in profiles.entries)
-          entry.key: appUserDisplayName(entry.value),
-      },
-      photoByUid: {
-        for (final entry in profiles.entries)
-          if (entry.value.profilePhotoUrl?.isNotEmpty ?? false)
-            entry.key: entry.value.profilePhotoUrl!,
-      },
-    );
-  }
-
   Future<bool> _confirmDirectPaymentDeclaration(
     TournamentRegistrationQuote quote,
   ) async {
@@ -190,6 +165,22 @@ class _TournamentRegistrationPaymentPageState
     return confirmed == true && mounted;
   }
 
+  Future<void> _confirmCancelRegistration(TournamentDetail tournament) async {
+    if (_submitting) return;
+    if (!await cancelReservation(tournament.name) || !mounted) return;
+
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed(AppRouteNames.myTournaments);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) showAppSnackBar(context, 'Reserva cancelada.');
+    });
+  }
+
+  /// Pagamento direto ao organizador, ou categoria sem taxa. A cobrança
+  /// online é da carteira.
   Future<void> _submitPayment({
     required TournamentDetail tournament,
     required TournamentCategoryOffer category,
@@ -254,211 +245,12 @@ class _TournamentRegistrationPaymentPageState
         );
         return;
       }
-
-      final amountType = (_canPayFull && _paymentType == 'full')
-          ? 'full'
-          : 'share';
-      final amountReais = amountType == 'full'
-          ? quote.displayTotal
-          : quote.shareAmount;
-      if (!mounted) return;
-      final snap = ref
-          .read(tournamentRegistrationSnapshotProvider(widget.registrationId))
-          .valueOrNull;
-      await context.pushNamed(
-        AppRouteNames.tournamentRegistrationPix,
-        pathParameters: <String, String>{'tournamentId': widget.tournamentId},
-        queryParameters: <String, String>{
-          'registrationId': widget.registrationId,
-          'categoryId': category.id,
-          'tournamentName': tournament.name,
-          'categoryName': category.name,
-          'shareAmountReais': amountReais.toString(),
-          'amountType': amountType,
-          'ownShareReais': quote.shareAmount.toString(),
-          'paymentMethods': tournament.onlinePaymentMethods
-              .map((m) => m.name)
-              .join(','),
-        },
-        extra: TournamentRegistrationPixArgs(
-          registrationId: widget.registrationId,
-          tournamentId: widget.tournamentId,
-          tournamentName: tournament.name,
-          categoryName: category.name,
-          shareAmountReais: amountReais,
-          amountType: amountType,
-          ownShareReais: quote.shareAmount,
-          holdExpiresAt: snap?.holdExpiresAt,
-          holdMinutes: tournament.registrationHoldMinutes,
-          onlinePaymentMethods: tournament.onlinePaymentMethods,
-        ),
-      );
     } on PaymentException catch (e) {
       if (!mounted) return;
       showAppSnackBar(context, e.message, isError: true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
-  }
-
-  Future<void> _leaveTeam(TournamentRegistrationSnapshot snap) async {
-    if (_leavingTeam) return;
-    final teamName = snap.teamName?.trim();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sair da equipe?'),
-        content: Text(
-          'Sua vaga em ${teamName?.isNotEmpty == true ? teamName : 'a equipe'} '
-          'será liberada para outro atleta, e o capitão será avisado.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Voltar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sair da equipe'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _leavingTeam = true);
-    try {
-      await ref
-          .read(tournamentPartnerInviteServiceProvider)
-          .leaveTeamRegistration(snap.registrationId);
-      if (!mounted) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.goNamed(AppRouteNames.myTournaments);
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) showAppSnackBar(context, 'Você saiu da equipe.');
-      });
-    } on TournamentPartnerInviteException catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, e.message, isError: true);
-    } finally {
-      if (mounted) setState(() => _leavingTeam = false);
-    }
-  }
-
-  Future<void> _confirmCancelRegistration(TournamentDetail tournament) async {
-    if (_submitting) return;
-    final cancelled = await runRegistrationCancellationFlow(
-      context,
-      ref,
-      registrationId: widget.registrationId,
-      tournamentName: tournament.name,
-      canCancelDirectly: true,
-      confirmDialogTitle: 'Cancelar reserva?',
-      confirmDialogContent:
-          'Sua vaga será liberada e outro atleta poderá '
-          'se inscrever nesta categoria.',
-      confirmButtonLabel: 'Cancelar reserva',
-      onSubmittingChanged: (v) {
-        if (mounted) setState(() => _submitting = v);
-      },
-    );
-    if (!cancelled || !mounted) return;
-
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.goNamed(AppRouteNames.myTournaments);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) showAppSnackBar(context, 'Reserva cancelada.');
-    });
-  }
-
-  Future<void> _openCancellationRequestSheet(
-    TournamentDetail tournament,
-  ) async {
-    if (_submitting) return;
-    await runRegistrationCancellationFlow(
-      context,
-      ref,
-      registrationId: widget.registrationId,
-      tournamentName: tournament.name,
-      canCancelDirectly: false,
-      onSubmittingChanged: (v) {
-        if (mounted) setState(() => _submitting = v);
-      },
-    );
-  }
-
-  Future<void> _openOrganizerWhatsApp(TournamentDetail tournament) async {
-    if (_contactingOrganizer) return;
-    setState(() => _contactingOrganizer = true);
-    try {
-      final contact = await ref
-          .read(tournamentPartnerInviteServiceProvider)
-          .organizerContact(tournament.id);
-      if (!mounted) return;
-      if (!contact.hasWhatsApp) {
-        showAppSnackBar(
-          context,
-          contact.email.isNotEmpty
-              ? 'Organizador sem WhatsApp. Fale por e-mail: ${contact.email}'
-              : 'Organizador sem WhatsApp cadastrado.',
-          isError: true,
-        );
-        return;
-      }
-      final url = ArenaBookingSuccessActions.buildWhatsAppUrl(
-        phone: contact.whatsappPhone,
-        message:
-            'Olá! Sou atleta inscrito no ${tournament.name} e pedi o '
-            'cancelamento da minha inscrição.',
-      );
-      final uri = url != null ? Uri.tryParse(url) : null;
-      if (uri == null) {
-        showAppSnackBar(
-          context,
-          'Não foi possível abrir o WhatsApp.',
-          isError: true,
-        );
-        return;
-      }
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!mounted) return;
-      if (!launched) {
-        showAppSnackBar(
-          context,
-          'Não foi possível abrir o WhatsApp.',
-          isError: true,
-        );
-      }
-    } on TournamentPartnerInviteException catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, e.message, isError: true);
-    } finally {
-      if (mounted) setState(() => _contactingOrganizer = false);
-    }
-  }
-
-  /// Volta para a inscrição, onde o convite ao parceiro é enviado.
-  void _openPartnerInvite() {
-    if (context.canPop()) {
-      context.pop();
-      return;
-    }
-    context.goNamed(
-      AppRouteNames.tournamentRegistration,
-      pathParameters: <String, String>{'tournamentId': widget.tournamentId},
-      queryParameters: <String, String>{
-        if (widget.categoryId != null) 'categoryId': widget.categoryId!,
-      },
-    );
   }
 
   @override
@@ -532,6 +324,25 @@ class _TournamentRegistrationPaymentPageState
           entryFee: category.entryFee,
           teamSize: category.rosterSize,
         );
+        if (registrationRequiresPayment(quote) &&
+            !tournamentUsesDirectOrganizerPayment(tournament)) {
+          return RegistrationWalletPage(
+            key: ValueKey(widget.registrationId),
+            categoryId: category.id,
+            isAmountOpen: true,
+            args: TournamentRegistrationPixArgs(
+              registrationId: widget.registrationId,
+              tournamentId: widget.tournamentId,
+              tournamentName: tournament.name,
+              categoryName: category.name,
+              shareAmountReais: quote.shareAmount,
+              ownShareReais: quote.shareAmount,
+              holdExpiresAt: snap?.holdExpiresAt,
+              holdMinutes: tournament.registrationHoldMinutes,
+              onlinePaymentMethods: tournament.onlinePaymentMethods,
+            ),
+          );
+        }
         final currentUid = ref.watch(authServiceProvider).currentUser?.uid;
         final isFullyPaid = snap?.isPaid == true;
         final athleteSharePaid =
@@ -610,7 +421,7 @@ class _TournamentRegistrationPaymentPageState
             : progressLabel;
 
         final duoRoster = snap != null && snap.participantUids.length >= 2
-            ? _teamRoster(snap)
+            ? teamRoster(snap)
             : null;
 
         final isFree = !registrationRequiresPayment(quote);
@@ -624,7 +435,7 @@ class _TournamentRegistrationPaymentPageState
               : context.goNamed(AppRouteNames.myTournaments),
           stickyBar: TournamentRegistrationStickyBar(
             enabled: ctaEnabled,
-            submitting: _submitting,
+            submitting: _submitting || isExiting,
             onConfirm: () => _submitPayment(
               tournament: tournament,
               category: category,
@@ -637,9 +448,7 @@ class _TournamentRegistrationPaymentPageState
                 ? 'Aguardando parceiro'
                 : isFree
                 ? 'Confirmar inscrição'
-                : isDirectOrganizer
-                ? 'Já paguei ao organizador'
-                : 'Confirmar e pagar',
+                : 'Já paguei ao organizador',
             ctaSubtitle: isDirectOrganizer && !athleteSharePaid
                 ? 'pagamento direto com o organizador'
                 : null,
@@ -682,7 +491,7 @@ class _TournamentRegistrationPaymentPageState
               showSoloPartnerInvite: awaitingPartner,
               // O aviso do relógio agora é a `RegistrationWizardNotice`
               // acima — o passo não desenha mais o próprio.
-              onInvitePartner: awaitingPartner ? _openPartnerInvite : null,
+              onInvitePartner: awaitingPartner ? openPartnerInvite : null,
               // Uniforme mora no cartão da tela de inscrição.
               showInformUniform: false,
               duoRoster: duoRoster,
@@ -693,6 +502,7 @@ class _TournamentRegistrationPaymentPageState
                 snapshot: snap,
                 onCancelDirectly:
                     (!_submitting &&
+                        !isExiting &&
                         snap != null &&
                         registrationCancellableByAthlete(
                           isPaid: snap.isPaid,
@@ -701,18 +511,18 @@ class _TournamentRegistrationPaymentPageState
                         ))
                     ? () => _confirmCancelRegistration(tournament)
                     : null,
-                onRequestCancellation: (!_submitting && snap != null)
-                    ? () => _openCancellationRequestSheet(tournament)
+                onRequestCancellation: (!_submitting && !isExiting && snap != null)
+                    ? () => requestCancellation(tournament.name)
                     : null,
-                onContactOrganizer: () => _openOrganizerWhatsApp(tournament),
-                contactBusy: _contactingOrganizer,
+                onContactOrganizer: () => contactOrganizer(tournament.name),
+                contactBusy: isContactingOrganizer,
               ),
             ),
             if (snap != null && (snap.teamSize ?? 0) >= 3) ...[
               const SizedBox(height: AppSpacing.lg),
               TournamentRegistrationRosterCard(
                 teamName: snap.teamName,
-                members: _teamRoster(snap),
+                members: teamRoster(snap),
                 remainingSlots: remainingTeamInviteSlots(
                   teamSize: snap.teamSize,
                   rosterCount: snap.participantUids.length,
@@ -726,7 +536,7 @@ class _TournamentRegistrationPaymentPageState
                     categoryId: category.id,
                   ).length,
                 ),
-                leaving: _leavingTeam,
+                leaving: isLeavingTeam,
                 onLeaveTeam:
                     canLeaveTeamRegistration(
                       teamSize: snap.teamSize,
@@ -735,7 +545,7 @@ class _TournamentRegistrationPaymentPageState
                       isPaid: snap.isPaid,
                       sharePaidUids: snap.sharePaidUids,
                     )
-                    ? () => _leaveTeam(snap)
+                    ? () => leaveTeam(snap)
                     : null,
               ),
             ],

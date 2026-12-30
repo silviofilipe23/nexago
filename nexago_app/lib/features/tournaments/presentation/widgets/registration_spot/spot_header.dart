@@ -37,6 +37,7 @@ class SpotHeader extends StatelessWidget {
     this.onCover,
     this.coverLabel = '',
     this.hasSportArt = false,
+    this.isSingleLine = false,
   });
 
   final String name;
@@ -65,6 +66,9 @@ class SpotHeader extends StatelessWidget {
 
   /// Sem capa do organizador, mostra a arte do esporte no lugar dela.
   final bool hasSportArt;
+
+  /// Nome e apoio numa linha cada, com reticências.
+  final bool isSingleLine;
 
   bool get _hasCover =>
       cover.hasPhoto ||
@@ -124,7 +128,7 @@ class SpotHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                  maxLines: 2,
+                  maxLines: isSingleLine ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: SpotText.support(palette),
                 ),
@@ -149,6 +153,14 @@ class SpotHeader extends StatelessWidget {
   }
 
   Widget _name(SpotPalette palette) {
+    if (isSingleLine) {
+      return Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: SpotText.sora(15, color: palette.text, spacing: -0.3, line: 20),
+      );
+    }
     final isLong = name.length > _longName;
     const side = SpotLook.minTarget + _gap;
     return _BalancedText(

@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import 'package:nexago_app/core/router/routes.dart';
+import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/features/arenas/data/payment_service.dart';
 import 'package:nexago_app/features/arenas/domain/payment_providers.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
@@ -30,13 +31,12 @@ import 'package:nexago_app/features/tournaments/domain/tournament_discovery_mode
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite_providers.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_registration_pix_args.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_success_args.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_payment_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_notice.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wallet/registration_wallet_view.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wallet/wallet_person_disc.dart';
 
 /// Dublê do serviço de pagamento: só o necessário para o PIX da inscrição
 /// gerar um `paymentId` na tela empilhada por cima do pagamento (teste do
@@ -58,6 +58,34 @@ class _FakeRegistrationPixPaymentService implements PaymentService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+const _dupla = TournamentRegistrationSnapshot(
+  registrationId: 'reg-1',
+  isPaid: false,
+  paidAmount: 0,
+  participantUids: ['atleta-1', 'parceiro-1'],
+  player1Id: 'atleta-1',
+);
+
+/// Sem `pumpAndSettle`: o relógio da vaga tica para sempre.
+Future<void> _assentar(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 60));
+  }
+}
+
+Future<void> _tocar(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(Key(key)));
+  await _assentar(tester);
+}
+
+void _botao(String texto) => expect(
+  find.descendant(
+    of: find.byKey(const Key('wallet-action')),
+    matching: find.text(texto),
+  ),
+  findsOneWidget,
+);
 
 void main() {
   const meuUid = 'atleta-1';
@@ -181,32 +209,48 @@ void main() {
           registrationRosterProfilesProvider.overrideWith(
             (ref, uids) async => <String, AppUserProfile>{},
           ),
+          tournamentAccessStateProvider.overrideWith(
+            (ref) => const TournamentAccessState(
+              canAccess: true,
+              onboardingCompleted: true,
+              isProfileComplete: true,
+              blockMessage: null,
+              missingStepTitles: [],
+            ),
+          ),
+          athleteProfileProvider.overrideWith((ref) => Stream.value(null)),
+          cashbackConfigProvider.overrideWith(
+            (ref) => Stream.value(CashbackConfig.fallback),
+          ),
+          cashbackWalletProvider.overrideWith(
+            (ref) => Stream.value(const CashbackWallet()),
+          ),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: (_, child) => AppTextScale(child: child!),
+        ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _assentar(tester);
   }
 
-  // ── Step 1 do brief: os 2 testes que abrem a task ────────────────────────
+  testWidgets('pagamento oferece Pix e cartão na mesma tela', (tester) async {
+    await abrirPagamento(
+      tester,
+      tournament: torneio([dupla(entryFee: 220)]),
+      snapshot: _dupla,
+    );
 
-  testWidgets('pagamento não oferece cartão', (tester) async {
-    await abrirPagamento(tester, tournament: torneio([dupla(entryFee: 220)]));
-
-    // O protótipo tem um toggle Pix|Cartão — não existe pagamento por
-    // cartão neste app, só PIX. Este teste prende a próxima pessoa que for
-    // copiar o protótipo sem olhar a spec.
-    expect(find.text('Cartão'), findsNothing);
-    // Confirma que a tela renderizou o passo de pagamento de verdade (não
-    // um estado vazio/erro que faria o "findsNothing" acima passar à toa).
-    expect(find.text('Confirmar e pagar'), findsOneWidget);
+    _botao('Gerar Pix de ${formatRegistrationMoney(110)}');
+    expect(find.byKey(const Key('wallet-behind-card')), findsOneWidget);
+    // Nada de segunda tela: quanto, meio e cobrança moram aqui.
+    expect(rotasAbertas, isEmpty);
   });
 
   testWidgets(
-    'pagamento mostra o aviso do relógio da vaga na casca do wizard',
+    'pagamento mostra o relógio da vaga, na janela do torneio',
     (tester) async {
-      // O aviso usa `RegistrationWizardNotice` com countdown a partir de
-      // `holdExpiresAt` e janela fixa do torneio (`registrationHoldMinutes`).
       await abrirPagamento(
         tester,
         tournament: torneio([dupla()]),
@@ -218,15 +262,14 @@ void main() {
         ),
       );
 
-      expect(find.byType(RegistrationWizardNotice), findsOneWidget);
-      expect(find.text('PAGUE EM 30 MIN'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(RegistrationWizardNotice),
-          matching: find.textContaining(':'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('wallet-clock')), findsOneWidget);
+      expect(find.textContaining('14:5'), findsOneWidget);
+      // 15 dos 30 min do torneio: metade da fenda acesa.
+      final deadline = tester
+          .widget<RegistrationWalletView>(find.byType(RegistrationWalletView))
+          .data
+          .deadlineAt(DateTime.now());
+      expect(deadline.litSegments, 15);
     },
   );
 
@@ -243,12 +286,13 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('Vaga garantida até'), findsNothing);
-      expect(find.textContaining('Prazo encerrado'), findsNothing);
+      expect(find.byKey(const Key('wallet-clock')), findsNothing);
+      expect(find.text('Sem prazo'), findsOneWidget);
+      expect(find.textContaining('encerrado'), findsNothing);
     },
   );
 
-  testWidgets('mostra dupla confirmada, opções e resumo do protótipo', (
+  testWidgets('mostra a dupla, as opções de quanto e o valor de cada uma', (
     tester,
   ) async {
     await abrirPagamento(
@@ -263,20 +307,26 @@ void main() {
       ),
     );
 
-    expect(find.text('DUPLA CONFIRMADA'), findsOneWidget);
-    expect(find.text('AGORA SIM: O PAGAMENTO'), findsOneWidget);
-    expect(find.textContaining('Metade e metade'), findsOneWidget);
-    expect(find.textContaining('Pagar a inscrição inteira'), findsOneWidget);
-    expect(find.text('RESUMO'), findsOneWidget);
-    expect(find.textContaining('no total'), findsOneWidget);
+    // As duas pessoas na máquina, com quem está na tela por último.
+    final view = tester.widget<RegistrationWalletView>(
+      find.byType(RegistrationWalletView),
+    );
+    expect(view.data.copy.others, hasLength(1));
+    expect(view.data.copy.me, isNotNull);
+    expect(find.byType(WalletPersonDisc), findsAtLeastNWidgets(2));
+    expect(find.text('Sua parte na dupla'), findsOneWidget);
+    expect(find.text('Minha parte'), findsOneWidget);
+    expect(find.text('Dupla inteira'), findsOneWidget);
     expect(find.text(formatRegistrationMoney(110)), findsWidgets);
+    expect(find.text(formatRegistrationMoney(220)), findsWidgets);
+    _botao('Gerar Pix de ${formatRegistrationMoney(110)}');
   });
 
-  // ── I1 (revisão final): corrida entre o PIX empilhado e a página de
-  // pagamento por baixo — as duas reagem à inscrição virar paga. ──────────
+  // ── I1: a inscrição paga avisa mais de uma vez (e mais de uma tela ouve).
+  // Só uma navegação ao sucesso, com o pagamento desta sessão. ─────────────
 
   testWidgets(
-    'PIX empilhado sobre o pagamento: só uma navegação ao sucesso, e com o paymentId',
+    'pago nesta tela: só uma navegação ao sucesso, e com o paymentId',
     (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -307,13 +357,6 @@ void main() {
               tournamentId: 't1',
               registrationId: 'reg-1',
               categoryId: 'masc',
-            ),
-          ),
-          GoRoute(
-            path: '/torneios/:tournamentId/inscricao/pix',
-            name: AppRouteNames.tournamentRegistrationPix,
-            builder: (_, state) => TournamentRegistrationPixPage(
-              args: state.extra! as TournamentRegistrationPixArgs,
             ),
           ),
           GoRoute(
@@ -394,45 +437,40 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp.router(routerConfig: router),
+          child: MaterialApp.router(
+            routerConfig: router,
+            builder: (_, child) => AppTextScale(child: child!),
+          ),
         ),
       );
 
-      snapshotController.add(
-        const TournamentRegistrationSnapshot(
-          registrationId: 'reg-1',
-          isPaid: false,
-          paidAmount: 0,
-          participantUids: ['atleta-1', 'parceiro-1'],
-          player1Id: 'atleta-1',
-        ),
-      );
-      await tester.pumpAndSettle();
+      // O stream só guarda o que chega com a tela já ouvindo.
+      await _assentar(tester);
+      snapshotController.add(_dupla);
+      await _assentar(tester);
 
-      await tester.tap(find.text('Confirmar e pagar'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), '52998224725');
-      await tester.pump();
-      await tester.tap(find.text('Gerar PIX'));
-      await tester.pump();
-      await tester.pump();
-
-      // A inscrição vira paga: o `ref.listen` do PIX (empilhado, em cima) e
-      // o `build` da página de pagamento (por baixo) reagem ambos ao mesmo
-      // snapshot — a corrida do I1.
-      snapshotController.add(
-        const TournamentRegistrationSnapshot(
-          registrationId: 'reg-1',
-          isPaid: true,
-          paidAmount: 220,
-          participantUids: ['atleta-1', 'parceiro-1'],
-          player1Id: 'atleta-1',
-        ),
+      await _tocar(tester, 'wallet-action');
+      await tester.enterText(
+        find.byKey(const Key('wallet-document-field')),
+        '52998224725',
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
+      await _tocar(tester, 'wallet-action');
+
+      // O servidor grava em partes: o mesmo "pago" chega duas vezes.
+      const paga = TournamentRegistrationSnapshot(
+        registrationId: 'reg-1',
+        isPaid: true,
+        paidAmount: 220,
+        participantUids: ['atleta-1', 'parceiro-1'],
+        player1Id: 'atleta-1',
+      );
+      snapshotController.add(paga);
+      await _assentar(tester);
+      snapshotController.add(paga);
+      expect(find.text('Inscrição confirmada'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await _assentar(tester);
 
       expect(sucessoAberturas, 1);
       expect(

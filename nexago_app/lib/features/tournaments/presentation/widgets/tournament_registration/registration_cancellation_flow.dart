@@ -25,6 +25,8 @@ import 'tournament_cancellation_request_sheet.dart';
 /// parâmetros; quando título/conteúdo/botão não são informados, cai no
 /// texto padrão (igual ao que a aba e o detalhe já mostravam).
 ///
+/// [isConfirmed]: a tela já perguntou no painel dela; pula o diálogo.
+///
 /// [onSubmittingChanged] espelha o "ocupado" de cada tela (`_busy`/
 /// `_cancelling`/`_submitting`) — mas SÓ durante a chamada de rede, nunca
 /// enquanto o dialog/sheet está aberto (o atleta ainda pode desistir sem
@@ -44,10 +46,11 @@ Future<bool> runRegistrationCancellationFlow(
   String? confirmDialogTitle,
   String? confirmDialogContent,
   String? confirmButtonLabel,
+  bool isConfirmed = false,
   void Function(bool submitting)? onSubmittingChanged,
 }) async {
   if (canCancelDirectly) {
-    final confirmed = await showDialog<bool>(
+    final confirmed = isConfirmed || await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(confirmDialogTitle ?? 'Cancelar inscrição?'),
@@ -67,8 +70,8 @@ Future<bool> runRegistrationCancellationFlow(
           ),
         ],
       ),
-    );
-    if (confirmed != true || !context.mounted) return false;
+    ) == true;
+    if (!confirmed || !context.mounted) return false;
 
     onSubmittingChanged?.call(true);
     try {

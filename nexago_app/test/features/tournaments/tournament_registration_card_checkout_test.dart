@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/formatting/app_currency_format.dart';
+import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/data/payment_service.dart';
 import 'package:nexago_app/features/arenas/domain/payment_providers.dart';
@@ -20,8 +21,6 @@ import 'package:nexago_app/features/tournaments/domain/tournament_registration_p
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_service_fee.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/registration_card_checkout_panel.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/registration_payment_method_picker.dart';
 
 const _invoiceUrl = 'https://www.asaas.com/i/pay_c1';
 
@@ -31,10 +30,8 @@ void main() {
     final service = _FakeCardPaymentService();
     await _abrir(tester, service: service);
 
-    expect(find.text('Pagamento'), findsOneWidget);
-    expect(find.byKey(RegistrationPaymentMethodPicker.pixKey), findsOneWidget);
-    expect(find.byKey(RegistrationPaymentMethodPicker.cardKey), findsOneWidget);
-    expect(find.text('Gerar PIX'), findsOneWidget);
+    expect(find.byKey(_atrasCartao), findsOneWidget);
+    _botao('Gerar Pix de ${formatBRL(100)}');
   });
 
   testWidgets(
@@ -51,17 +48,10 @@ void main() {
       amountType: 'full',
     ));
     expect(service.openedUrls, [_invoiceUrl]);
-    expect(find.text('Pagamento com cartão'), findsOneWidget);
-    expect(find.byType(RegistrationCardCheckoutPanel), findsOneWidget);
-    expect(find.byType(RegistrationPaymentMethodPicker), findsNothing);
-    // O painel mostra o que o cartão cobra, não o preço.
-    expect(
-      find.descendant(
-        of: find.byType(RegistrationCardCheckoutPanel),
-        matching: find.text(formatBRL(90)),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Página segura do Asaas'), findsOneWidget);
+    _botao('Abrir pagamento seguro');
+    // O verso mostra o que o cartão cobra, não o preço.
+    expect(find.bySemanticsLabel(formatBRL(90)), findsOneWidget);
   });
 
   testWidgets('fechou o navegador sem pagar: reabre o mesmo checkout',
@@ -70,8 +60,7 @@ void main() {
     await _abrir(tester, service: service);
     await _pagarNoCartao(tester);
 
-    await tester.tap(find.byKey(RegistrationCardCheckoutPanel.openKey));
-    await tester.pump();
+    await _tocar(tester, 'wallet-action');
 
     expect(service.openedUrls, [_invoiceUrl, _invoiceUrl]);
     expect(service.cardCalls, hasLength(1));
@@ -83,13 +72,12 @@ void main() {
     await _abrir(tester, service: service);
     await _pagarNoCartao(tester);
 
-    await tester.tap(find.text('Cancelar e trocar o meio de pagamento'));
-    await tester.pump();
-    await tester.pump();
+    await _tocar(tester, 'wallet-change');
 
     expect(service.cancelCalls, 1);
-    expect(find.byType(RegistrationCardCheckoutPanel), findsNothing);
-    expect(find.byType(RegistrationPaymentMethodPicker), findsOneWidget);
+    expect(find.text('Página segura do Asaas'), findsNothing);
+    expect(find.byKey(_atrasCartao), findsOneWidget);
+    _botao('Gerar Pix de ${formatBRL(100)}');
   });
 
   testWidgets('cartão aprovado com o checkout aberto: fecha o navegador',
@@ -103,14 +91,12 @@ void main() {
     registration.add(
       _snapshot(sharePaidUids: const ['atleta-1']),
     );
-    await tester.pump();
-    await tester.pump();
-    // Fim da transição do pop (sem pumpAndSettle: o relógio da cobrança tica).
-    await tester.pump(const Duration(seconds: 1));
+    await _assentar(tester);
 
+    // A tela agora fica: a parte está paga e falta a da dupla.
     expect(service.closeCalls, 1);
-    expect(find.textContaining('Parcela paga'), findsOneWidget);
-    expect(find.byType(TournamentRegistrationPixPage), findsNothing);
+    expect(find.text('Sua vaga está paga'), findsOneWidget);
+    expect(find.byType(TournamentRegistrationPixPage), findsOneWidget);
   });
 
   testWidgets('cobrança do cartão venceu: fecha o checkout e avisa',
@@ -126,7 +112,10 @@ void main() {
 
     expect(service.cancelCalls, 1);
     expect(service.closeCalls, 1);
-    expect(find.text('Pagamento expirado'), findsOneWidget);
+    expect(
+      find.text('O pagamento com cartão venceu. Abra outro para pagar.'),
+      findsOneWidget,
+    );
   });
 
   group('formas aceitas e taxas do cartão', () {
@@ -150,18 +139,11 @@ void main() {
         methods: const [RegistrationPaymentMethod.card],
       );
 
-      expect(find.byKey(RegistrationPaymentMethodPicker.pixKey), findsNothing);
-      expect(
-        find.byKey(RegistrationPaymentMethodPicker.cardKey),
-        findsOneWidget,
-      );
-      expect(find.text('Gerar PIX'), findsNothing);
+      expect(find.byKey(_atrasPix), findsNothing);
+      expect(find.text('Cartão de crédito'), findsOneWidget);
+      _botao('Pagar ${formatBRL(100)} no cartão');
 
-      await tester.enterText(find.byType(TextField), '52998224725');
-      await tester.pump();
-      await tester.tap(find.text('Pagar ${formatBRL(100)} no cartão'));
-      await tester.pump();
-      await tester.pump();
+      await _confirmar(tester);
 
       expect(service.cardCalls, hasLength(1));
     });
@@ -173,13 +155,10 @@ void main() {
         methods: const [RegistrationPaymentMethod.pix],
       );
 
-      expect(find.byKey(RegistrationPaymentMethodPicker.cardKey), findsNothing);
-      expect(find.byKey(RegistrationPaymentMethodPicker.pixKey), findsOneWidget);
-      expect(
-        find.byKey(RegistrationPaymentMethodPicker.pixSavingsKey),
-        findsNothing,
-      );
-      expect(find.text('Gerar PIX'), findsOneWidget);
+      expect(find.byKey(_atrasCartao), findsNothing);
+      expect(find.text('Este torneio recebe só por Pix'), findsOneWidget);
+      expect(find.textContaining('taxas'), findsNothing);
+      _botao('Gerar Pix de ${formatBRL(100)}');
     });
 
     testWidgets(
@@ -193,41 +172,25 @@ void main() {
       await _abrir(tester, service: service);
       await tester.pump();
 
-      expect(find.text('Gerar PIX'), findsOneWidget);
-      expect(
-        find.byKey(RegistrationPaymentMethodPicker.pixSavingsKey),
-        findsOneWidget,
-      );
-      // Pix escolhido: nada de taxa do cartão no resumo.
-      expect(find.text('Taxas do cartão'), findsNothing);
+      _botao('Gerar Pix de ${formatBRL(100)}');
+      expect(find.text('Sem taxas do cartão'), findsOneWidget);
+      // Pix na frente: a taxa só aparece no cartão de trás.
+      expect(find.text('${formatBRL(4.96)} de taxas'), findsOneWidget);
+      final conta =
+          '${formatBRL(100)} + ${formatBRL(4.96)} de taxas do cartão';
+      expect(find.text(conta), findsNothing);
 
-      await tester.tap(find.byKey(RegistrationPaymentMethodPicker.cardKey));
-      await tester.pump();
+      await _escolherCartao(tester);
 
-      expect(find.text('Taxas do cartão'), findsOneWidget);
-      expect(find.text(formatBRL(4.96)), findsOneWidget);
-      final botao = 'Pagar ${formatBRL(104.96)} no cartão';
-      expect(find.text(botao), findsOneWidget);
+      expect(find.text(conta), findsOneWidget);
+      expect(find.text('${formatBRL(4.96)} a menos'), findsOneWidget);
+      _botao('Pagar ${formatBRL(104.96)} no cartão');
 
-      await tester.enterText(find.byType(TextField), '52998224725');
-      await tester.pump();
-      await tester.tap(find.text(botao));
-      await tester.pump();
-      await tester.pump();
+      await _confirmar(tester);
 
       // Depois da cobrança vale o que o servidor devolveu.
-      expect(
-        find.descendant(
-          of: find.byType(RegistrationCardCheckoutPanel),
-          matching: find.text(formatBRL(104.96)),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('card-fee-note')), findsOneWidget);
-      expect(
-        find.text('Inclui ${formatBRL(4.96)} de taxas do cartão'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel(formatBRL(104.96)), findsOneWidget);
+      expect(find.text(conta), findsOneWidget);
     });
   });
 }
@@ -380,7 +343,11 @@ Future<void> _abrir(
           (ref) => Stream.value(CashbackWallet(availableCents: 0)),
         ),
       ],
-      child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.dark,
+        routerConfig: router,
+        builder: (_, child) => AppTextScale(child: child!),
+      ),
     ),
   );
   await tester.pump();
@@ -388,12 +355,47 @@ Future<void> _abrir(
 }
 
 Future<void> _pagarNoCartao(WidgetTester tester) async {
-  await tester.tap(find.byKey(RegistrationPaymentMethodPicker.cardKey));
-  await tester.pump();
-  expect(find.text('Pagar ${formatBRL(100)} no cartão'), findsOneWidget);
-  await tester.enterText(find.byType(TextField), '52998224725');
-  await tester.pump();
-  await tester.tap(find.text('Pagar ${formatBRL(100)} no cartão'));
-  await tester.pump();
-  await tester.pump();
+  await _escolherCartao(tester);
+  _botao('Pagar ${formatBRL(100)} no cartão');
+  await _confirmar(tester);
 }
+
+const _atrasCartao = Key('wallet-behind-card');
+const _atrasPix = Key('wallet-behind-pix');
+
+/// Toca o cartão de trás no pedaço à vista.
+Future<void> _escolherCartao(WidgetTester tester) async {
+  final atras = tester.getRect(find.byKey(_atrasCartao));
+  await tester.tapAt(atras.topCenter + const Offset(0, 24));
+  await _assentar(tester);
+}
+
+/// Sem CPF no perfil: o botão pede o CPF e, com ele, cobra.
+Future<void> _confirmar(WidgetTester tester) async {
+  await _tocar(tester, 'wallet-action');
+  await tester.enterText(
+    find.byKey(const Key('wallet-document-field')),
+    '52998224725',
+  );
+  await tester.pump();
+  await _tocar(tester, 'wallet-action');
+}
+
+Future<void> _tocar(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(Key(key)));
+  await _assentar(tester);
+}
+
+Future<void> _assentar(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 60));
+  }
+}
+
+void _botao(String texto) => expect(
+  find.descendant(
+    of: find.byKey(const Key('wallet-action')),
+    matching: find.text(texto),
+  ),
+  findsOneWidget,
+);

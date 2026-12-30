@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/formatting/app_currency_format.dart';
+import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/data/payment_service.dart';
 import 'package:nexago_app/features/arenas/domain/payment_providers.dart';
@@ -11,18 +12,15 @@ import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dar
 import 'package:nexago_app/features/athlete/domain/tournament_access_providers.dart';
 import 'package:nexago_app/features/cashback/application/cashback_providers.dart';
 import 'package:nexago_app/features/cashback/domain/cashback_models.dart';
-import 'package:nexago_app/features/cashback/presentation/cashback_copy.dart';
-import 'package:nexago_app/features/cashback/presentation/widgets/checkout_cashback_toggle.dart';
 import 'package:nexago_app/features/squad/application/squad_providers.dart';
 import 'package:nexago_app/features/squad/domain/squad_models.dart';
 import 'package:nexago_app/features/squad/domain/squad_repository.dart';
-import 'package:nexago_app/features/squad/domain/squad_rules.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_pix_args.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_service_fee.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_notice.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wallet/registration_wallet_view.dart';
 
 void main() {
   _taxaDeServicoTests();
@@ -72,15 +70,21 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          builder: (_, child) => AppTextScale(child: child!),
           home: TournamentRegistrationPixPage(args: args),
         ),
       ),
     );
     await tester.pump();
 
-    expect(find.byType(RegistrationWizardNotice), findsOneWidget);
-    expect(find.text('PAGUE EM 30 MIN'), findsOneWidget);
-    expect(find.text('PAGUE EM 20 MIN'), findsNothing);
+    expect(find.byKey(const Key('wallet-clock')), findsOneWidget);
+    expect(find.textContaining('19:5'), findsOneWidget);
+    // A fenda mede a janela do torneio (30 min), não o que resta agora.
+    final deadline = tester
+        .widget<RegistrationWalletView>(find.byType(RegistrationWalletView))
+        .data
+        .deadlineAt(DateTime.now());
+    expect(deadline.litSegments, 20);
   });
 
   group('cashback no PIX da inscrição', () {
@@ -92,18 +96,15 @@ void main() {
       final service = _FakePaymentService(_resposta());
       await _abrirPixComCashback(tester, service: service, availableCents: 1000);
 
-      await tester.tap(find.byKey(CheckoutCashbackToggle.switchKey));
+      await tester.tap(find.byKey(const Key('wallet-cashback')));
       await tester.pump();
-      expect(
-        find.text('${formatBRL(90)} · pagar com seu banco'),
-        findsOneWidget,
-      );
+      _botao('Gerar Pix de ${formatBRL(90)}');
 
       await _gerarPix(tester);
 
       expect(service.useCashbackCalls, [true]);
-      expect(find.text(formatBRL(100)), findsOneWidget);
-      expect(find.textContaining('do seu cashback'), findsNothing);
+      _valor(100);
+      expect(find.textContaining('de cashback'), findsNothing);
     });
 
     testWidgets('servidor aplicou o saldo: QR pelo cobrado e nota do aplicado',
@@ -113,13 +114,16 @@ void main() {
       );
       await _abrirPixComCashback(tester, service: service, availableCents: 1000);
 
-      await tester.tap(find.byKey(CheckoutCashbackToggle.switchKey));
+      await tester.tap(find.byKey(const Key('wallet-cashback')));
       await tester.pump();
       await _gerarPix(tester);
 
       expect(service.useCashbackCalls, [true]);
-      expect(find.text(formatBRL(90)), findsOneWidget);
-      expect(find.text(CashbackCopy.appliedNote(1000)), findsOneWidget);
+      _valor(90);
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(10)} de cashback'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('recurso desligado: sem toggle e sem useCashback',
@@ -132,7 +136,7 @@ void main() {
         availableCents: 1000,
       );
 
-      expect(find.byKey(CheckoutCashbackToggle.switchKey), findsNothing);
+      expect(find.byKey(const Key('wallet-cashback')), findsNothing);
       await _gerarPix(tester);
       expect(service.useCashbackCalls, [false]);
     });
@@ -162,18 +166,15 @@ void main() {
         config: CashbackConfig.fallback,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await tester.enterText(
         find.byKey(const Key('squad-code-field')),
         'joao10',
       );
-      // O CPF é o primeiro campo da tela; o código fica logo abaixo.
-      await tester.enterText(find.byType(TextField).first, '52998224725');
       await tester.pump();
-      await tester.tap(find.text('Gerar PIX'));
-      await tester.pump();
-      await tester.pump();
+      await _tocar(tester, 'squad-code-close');
+      expect(find.text('A conferir'), findsOneWidget);
+      await _gerarPix(tester);
 
       expect(service.squadCodeCalls, ['JOAO10']);
     });
@@ -198,12 +199,12 @@ void main() {
       );
       await _gerarPix(tester);
 
-      expect(find.byKey(const Key('squad-discount-note')), findsOneWidget);
+      expect(find.byKey(const Key('wallet-line-code')), findsOneWidget);
       expect(
-        find.text('${formatBRL(10)} de desconto pela indicação de embaixador'),
+        find.text('${formatBRL(100)} − ${formatBRL(10)} do código'),
         findsOneWidget,
       );
-      expect(find.text(formatBRL(90)), findsOneWidget);
+      _valor(90);
     });
   });
 
@@ -228,9 +229,7 @@ void main() {
     Future<void> aplicar(WidgetTester tester, String code) async {
       await tester.enterText(find.byKey(const Key('squad-code-field')), code);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('squad-code-apply')));
-      await tester.pump();
-      await tester.pump();
+      await _tocar(tester, 'squad-code-apply');
     }
 
     testWidgets(
@@ -245,8 +244,7 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await aplicar(tester, 'joao10');
 
       final conferido = squad.calls.last;
@@ -255,18 +253,22 @@ void main() {
 
       expect(find.byKey(const Key('squad-code-applied')), findsOneWidget);
       expect(find.byKey(const Key('squad-code-field')), findsNothing);
-      expect(find.text('Convite de João Victor · Squad'), findsOneWidget);
-      expect(find.text('10% OFF nesta inscrição'), findsOneWidget);
-
-      // R$ 100 × 10% = R$ 10, mas a taxa de 8% (R$ 8) é o teto do desconto.
-      expect(find.byKey(const Key('squad-summary')), findsOneWidget);
-      expect(find.text('Código JOAO10'), findsOneWidget);
-      expect(find.text('− ${formatBRLFromCents(800)}'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(9200)), findsOneWidget);
       expect(
-        find.text('${formatBRL(92)} · pagar com seu banco'),
+        find.text(
+          '10% de desconto aplicado no preço. Convite de João Victor.',
+        ),
         findsOneWidget,
       );
+
+      // R$ 100 × 10% = R$ 10, mas a taxa de 8% (R$ 8) é o teto do desconto.
+      await _tocar(tester, 'squad-code-keep');
+      expect(find.text('Código −10%'), findsOneWidget);
+      expect(find.text('JOAO10'), findsOneWidget);
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(8)} do código'),
+        findsOneWidget,
+      );
+      _botao('Gerar Pix de ${formatBRL(92)}');
 
       await _gerarPix(tester);
       expect(service.squadCodeCalls, ['JOAO10']);
@@ -286,15 +288,16 @@ void main() {
       // A consulta da indicação vai com o código vazio, uma vez por checkout.
       expect(squad.calls.single.code, isEmpty);
       expect(squad.calls.single.registrationId, 'reg-1');
-      expect(find.text('Indicação por link'), findsOneWidget);
-      expect(find.text('Convite de Maria Souza · Squad'), findsOneWidget);
-      expect(find.text('Tenho outro código'), findsOneWidget);
-      expect(find.text('Tem código de embaixador?'), findsNothing);
+      expect(find.text('Indicação −10%'), findsOneWidget);
+      expect(find.text('Maria Souza'), findsOneWidget);
+      expect(find.text('Adicionar'), findsNothing);
 
       // Sem organizador (feePercent null): sem teto, R$ 10 de desconto.
-      expect(find.text('Indicação'), findsOneWidget);
-      expect(find.text('− ${formatBRLFromCents(1000)}'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(9000)), findsOneWidget);
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(10)} do código'),
+        findsOneWidget,
+      );
+      _botao('Gerar Pix de ${formatBRL(90)}');
 
       // O servidor acha a indicação pela conta; a cobrança vai sem código.
       await _gerarPix(tester);
@@ -311,21 +314,17 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await aplicar(tester, 'joao10');
-      expect(find.byKey(const Key('squad-summary')), findsOneWidget);
+      expect(find.byKey(const Key('wallet-line-code')), findsOneWidget);
 
-      await tester.tap(find.text('Remover'));
-      await tester.pump();
-
+      await _tocar(tester, 'squad-code-remove');
       expect(find.byKey(const Key('squad-code-applied')), findsNothing);
-      expect(find.byKey(const Key('squad-summary')), findsNothing);
-      expect(find.text('Tem código de embaixador?'), findsOneWidget);
-      expect(
-        find.text('${formatBRL(100)} · pagar com seu banco'),
-        findsOneWidget,
-      );
+      await _tocar(tester, 'squad-code-close');
+
+      expect(find.byKey(const Key('wallet-line-code')), findsNothing);
+      expect(find.text('Adicionar'), findsOneWidget);
+      _botao('Gerar Pix de ${formatBRL(100)}');
 
       await _gerarPix(tester);
       expect(service.squadCodeCalls, ['']);
@@ -342,18 +341,17 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tenho outro código'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await aplicar(tester, 'joao10');
-      expect(find.text('Código JOAO10'), findsOneWidget);
-      expect(find.text('Indicação por link'), findsNothing);
+      expect(find.text('Código −10%'), findsOneWidget);
+      expect(find.text('Indicação −10%'), findsNothing);
 
-      await tester.tap(find.text('Remover'));
-      await tester.pump();
+      await _tocar(tester, 'squad-code-remove');
+      await _tocar(tester, 'squad-code-close');
 
-      expect(find.text('Indicação por link'), findsOneWidget);
-      expect(find.text('Indicação'), findsOneWidget);
-      expect(find.text('Código JOAO10'), findsNothing);
+      expect(find.text('Indicação −10%'), findsOneWidget);
+      expect(find.text('Maria Souza'), findsOneWidget);
+      expect(find.text('JOAO10'), findsNothing);
     });
 
     testWidgets(
@@ -370,19 +368,15 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await aplicar(tester, 'joao99');
 
       expect(find.text('Esse código não existe.'), findsOneWidget);
       expect(find.byKey(const Key('squad-code-applied')), findsNothing);
-      expect(find.byKey(const Key('squad-summary')), findsNothing);
+      expect(find.byKey(const Key('wallet-line-code')), findsNothing);
 
-      await tester.enterText(find.byType(TextField).first, '52998224725');
-      await tester.pump();
-      await tester.tap(find.text('Gerar PIX'));
-      await tester.pump();
-      await tester.pump();
+      await _tocar(tester, 'squad-code-close');
+      await _gerarPix(tester);
       expect(service.squadCodeCalls, ['JOAO99']);
     });
 
@@ -405,8 +399,7 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await aplicar(tester, 'JOAO10');
 
       expect(find.byKey(const Key('squad-code-applied')), findsOneWidget);
@@ -414,7 +407,7 @@ void main() {
         find.text('O desconto de indicação vale só na primeira inscrição.'),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('squad-summary')), findsNothing);
+      expect(find.byKey(const Key('wallet-line-code')), findsNothing);
     });
 
     testWidgets('Aplicar fica desabilitado com o campo vazio', (tester) async {
@@ -426,13 +419,9 @@ void main() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
 
-      final aplicarBtn = tester.widget<OutlinedButton>(
-        find.byKey(const Key('squad-code-apply')),
-      );
-      expect(aplicarBtn.onPressed, isNull);
+      await _tocar(tester, 'squad-code-apply');
       expect(squad.calls.where((c) => c.code.isNotEmpty), isEmpty);
     });
   });
@@ -463,16 +452,12 @@ void _taxaDeServicoTests() {
       );
 
       expect(service.feeRuleCalls, ['t1']);
-      expect(find.text('Taxa de serviço'), findsNothing);
-      expect(find.byKey(const Key('squad-summary')), findsNothing);
-      expect(
-        find.text('${formatBRL(100)} · pagar com seu banco'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('taxa de serviço'), findsNothing);
+      _botao('Gerar Pix de ${formatBRL(100)}');
 
       await _gerarPix(tester);
-      expect(find.byKey(const Key('service-fee-note')), findsNothing);
-      expect(find.text(formatBRL(100)), findsOneWidget);
+      expect(find.byKey(const Key('wallet-line-serviceFee')), findsNothing);
+      _valor(100);
     });
 
     testWidgets('atleta paga: "Taxa de serviço" no resumo e total preço + taxa',
@@ -488,16 +473,11 @@ void _taxaDeServicoTests() {
       );
 
       // R$ 100 × 8% = R$ 8 (acima do piso de R$ 1,50).
-      expect(find.byKey(const Key('squad-summary')), findsOneWidget);
-      expect(find.text('Inscrição'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(10000)), findsOneWidget);
-      expect(find.text('Taxa de serviço'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(800)), findsOneWidget);
-      expect(find.text(formatBRLFromCents(10800)), findsOneWidget);
       expect(
-        find.text('${formatBRL(108)} · pagar com seu banco'),
+        find.text('Inclui ${formatBRL(8)} de taxa de serviço'),
         findsOneWidget,
       );
+      _botao('Gerar Pix de ${formatBRL(108)}');
 
       // Depois da cobrança vale o que o servidor devolveu.
       await _gerarPix(tester);
@@ -505,7 +485,7 @@ void _taxaDeServicoTests() {
         find.text('Inclui ${formatBRL(8)} de taxa de serviço'),
         findsOneWidget,
       );
-      expect(find.text(formatBRL(108)), findsOneWidget);
+      _valor(108);
     });
 
     testWidgets('dividido com código: taxa pela metade sobre o preço e desconto',
@@ -527,23 +507,22 @@ void _taxaDeServicoTests() {
         squad: squad,
       );
 
-      await tester.tap(find.text('Tem código de embaixador?'));
-      await tester.pump();
+      await _abrirCodigo(tester);
       await tester.enterText(find.byKey(const Key('squad-code-field')), 'joao10');
       await tester.pump();
-      await tester.tap(find.byKey(const Key('squad-code-apply')));
-      await tester.pump();
-      await tester.pump();
+      await _tocar(tester, 'squad-code-apply');
+      await _tocar(tester, 'squad-code-keep');
 
       // Taxa R$ 8 → metade R$ 4; desconto R$ 8 (teto da taxa), sobre o preço.
-      expect(find.text('Taxa de serviço'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(400)), findsOneWidget);
-      expect(find.text('− ${formatBRLFromCents(800)}'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(9600)), findsOneWidget);
       expect(
-        find.text('${formatBRL(96)} · pagar com seu banco'),
+        find.text('Inclui ${formatBRL(4)} de taxa de serviço'),
         findsOneWidget,
       );
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(8)} do código'),
+        findsOneWidget,
+      );
+      _botao('Gerar Pix de ${formatBRL(96)}');
     });
 
     testWidgets('o cashback também cobre a taxa de serviço', (tester) async {
@@ -557,22 +536,19 @@ void _taxaDeServicoTests() {
         availableCents: 20000,
       );
 
-      await tester.tap(find.byKey(CheckoutCashbackToggle.switchKey));
+      await tester.tap(find.byKey(const Key('wallet-cashback')));
       await tester.pump();
 
       // Base do saldo: R$ 100 + R$ 8; sobra só o mínimo de R$ 5 no PIX.
-      Finder noResumo(String text) => find.descendant(
-            of: find.byKey(const Key('squad-summary')),
-            matching: find.text(text),
-          );
-      expect(noResumo('Taxa de serviço'), findsOneWidget);
-      expect(noResumo('Cashback'), findsOneWidget);
-      expect(noResumo('− ${formatBRLFromCents(10300)}'), findsOneWidget);
-      expect(noResumo(formatBRLFromCents(500)), findsOneWidget);
       expect(
-        find.text('${formatBRL(5)} · pagar com seu banco'),
+        find.text('Inclui ${formatBRL(8)} de taxa de serviço'),
         findsOneWidget,
       );
+      expect(
+        find.text('${formatBRL(100)} − ${formatBRL(103)} de cashback'),
+        findsOneWidget,
+      );
+      _botao('Gerar Pix de ${formatBRL(5)}');
 
       await _gerarPix(tester);
       expect(service.useCashbackCalls, [true]);
@@ -610,23 +586,23 @@ void _taxaDeServicoTests() {
         ),
       );
 
-      expect(find.byKey(const Key('squad-free-share')), findsOneWidget);
+      _botao('Confirmar grátis');
       expect(
         find.text('2 inscrições grátis restantes este mês'),
         findsOneWidget,
       );
-      // O pagamento normal continua abaixo.
-      expect(find.text('Gerar PIX'), findsOneWidget);
+      // O pagamento normal continua atrás.
+      expect(find.byKey(const Key('wallet-behind-pix')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('squad-free-confirm')));
-      await tester.pump();
-      await tester.pump();
+      await _tocar(tester, 'wallet-action');
 
       expect(service.freeCalls, ['reg-1']);
       expect(service.useCashbackCalls, isEmpty);
       // Recusa do servidor chega com a copy pronta.
       expect(
-        find.text('Suas inscrições grátis deste mês já foram usadas.'),
+        find.textContaining(
+          'Suas inscrições grátis deste mês já foram usadas.',
+        ),
         findsOneWidget,
       );
     });
@@ -639,7 +615,7 @@ void _taxaDeServicoTests() {
         squad: comBeneficio(const SquadOwnPerk.free(available: true)),
       );
 
-      expect(find.byKey(const Key('squad-free-share')), findsOneWidget);
+      _botao('Confirmar grátis');
       expect(find.textContaining('restante'), findsNothing);
     });
 
@@ -657,9 +633,9 @@ void _taxaDeServicoTests() {
         ),
       );
 
-      expect(find.byKey(const Key('squad-free-share')), findsNothing);
+      _botao('Gerar Pix de ${formatBRL(200)}');
       expect(
-        find.textContaining('cobre só a sua parcela'),
+        find.textContaining('cobre só a sua parte'),
         findsOneWidget,
       );
     });
@@ -676,9 +652,9 @@ void _taxaDeServicoTests() {
         ),
       );
 
-      expect(find.byKey(const Key('squad-free-share')), findsNothing);
+      expect(find.text('Confirmar grátis'), findsNothing);
       expect(
-        find.text('Suas inscrições grátis deste mês já foram usadas.'),
+        find.text('Suas inscrições grátis deste mês já foram usadas'),
         findsOneWidget,
       );
       await _gerarPix(tester);
@@ -696,22 +672,19 @@ void _taxaDeServicoTests() {
         squad: comBeneficio(const SquadOwnPerk.discount(10)),
       );
 
-      final label = 'Benefício de embaixador (${squadPercent(10)})';
-      expect(find.text(label), findsOneWidget);
-      expect(find.text('− ${formatBRLFromCents(1000)}'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(9000)), findsOneWidget);
       expect(
-        find.text('${formatBRL(90)} · pagar com seu banco'),
+        find.text('${formatBRL(100)} − ${formatBRL(10)} de embaixador'),
         findsOneWidget,
       );
+      _botao('Gerar Pix de ${formatBRL(90)}');
 
       await _gerarPix(tester);
-      expect(find.byKey(const Key('squad-perk-note')), findsOneWidget);
+      expect(find.byKey(const Key('wallet-line-perk')), findsOneWidget);
       expect(
-        find.text('${formatBRL(9)} de desconto do seu benefício de embaixador'),
+        find.text('${formatBRL(100)} − ${formatBRL(9)} de embaixador'),
         findsOneWidget,
       );
-      expect(find.text(formatBRL(91)), findsOneWidget);
+      _valor(91);
     });
 
     testWidgets('desconto pagando a dupla inteira: só sobre a parcela dele',
@@ -726,8 +699,11 @@ void _taxaDeServicoTests() {
         squad: comBeneficio(const SquadOwnPerk.discount(10)),
       );
 
-      expect(find.text('− ${formatBRLFromCents(1000)}'), findsOneWidget);
-      expect(find.text(formatBRLFromCents(19000)), findsOneWidget);
+      expect(
+        find.text('${formatBRL(200)} − ${formatBRL(10)} de embaixador'),
+        findsOneWidget,
+      );
+      _botao('Gerar Pix de ${formatBRL(190)}');
     });
   });
 }
@@ -918,6 +894,7 @@ Future<void> _abrirPixComCashback(
       ],
       child: MaterialApp(
         theme: AppTheme.dark,
+        builder: (_, child) => AppTextScale(child: child!),
         home: TournamentRegistrationPixPage(args: args),
       ),
     ),
@@ -928,10 +905,34 @@ Future<void> _abrirPixComCashback(
   if (squad != null) await tester.pump();
 }
 
+/// Sem CPF no perfil: o botão pede o CPF e, com ele, gera.
 Future<void> _gerarPix(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField), '52998224725');
+  await _tocar(tester, 'wallet-action');
+  await tester.enterText(
+    find.byKey(const Key('wallet-document-field')),
+    '52998224725',
+  );
   await tester.pump();
-  await tester.tap(find.text('Gerar PIX'));
-  await tester.pump();
-  await tester.pump();
+  await _tocar(tester, 'wallet-action');
 }
+
+Future<void> _abrirCodigo(WidgetTester tester) => _tocar(tester, 'wallet-code');
+
+Future<void> _tocar(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(Key(key)));
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 60));
+  }
+}
+
+void _botao(String texto) => expect(
+  find.descendant(
+    of: find.byKey(const Key('wallet-action')),
+    matching: find.text(texto),
+  ),
+  findsOneWidget,
+);
+
+/// O valor grande do cartão, depois da cobrança.
+void _valor(double reais) =>
+    expect(find.bySemanticsLabel(formatBRL(reais)), findsOneWidget);

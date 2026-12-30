@@ -2845,7 +2845,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final extra = state.extra;
           if (extra is TournamentRegistrationPixArgs) {
-            return TournamentRegistrationPixPage(args: extra);
+            return TournamentRegistrationPixPage(
+              args: extra,
+              categoryId: state.uri.queryParameters['categoryId']?.trim(),
+            );
           }
 
           // Fallback para restore/deeplink sem `extra`.
@@ -2872,6 +2875,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               shareAmount != null &&
               shareAmount > 0) {
             return TournamentRegistrationPixPage(
+              categoryId: categoryId,
               args: TournamentRegistrationPixArgs(
                 registrationId: registrationId,
                 tournamentId: tournamentId,

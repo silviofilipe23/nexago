@@ -136,6 +136,10 @@ void main() {
     /// porteiro se substitui pela espera, então a busca de parceiro fica
     /// viva embaixo. É a pilha em que sair da espera pode cair na busca.
     bool pilhaDoParceiro = false,
+    /// Entrou pelo card da Início, que fica embaixo na pilha. Com
+    /// [semInicioEmbaixo], a rota foi aberta direto.
+    bool pelaInicio = false,
+    bool semInicioEmbaixo = false,
     bool reduzMovimento = true,
     DateTime Function()? relogio,
     Object? falhaAoCancelar,
@@ -165,7 +169,9 @@ void main() {
     );
 
     final router = GoRouter(
-      initialLocation: pilhaDoParceiro
+      initialLocation: pelaInicio && !semInicioEmbaixo
+          ? AppRoutes.discover
+          : pilhaDoParceiro
           ? '/torneios/t1/inscricao/parceiro'
           : '/torneios/t1/inscricao/aguardando',
       routes: [
@@ -183,6 +189,7 @@ void main() {
               registrationId: registrationId,
               inviteId: inviteId,
               lgpdAccepted: lgpdAccepted,
+              isFromHome: pelaInicio,
             ),
           ),
         ),
@@ -211,6 +218,7 @@ void main() {
           AppRouteNames.tournamentDetail,
           'detalhe do torneio',
         ),
+        alvo(AppRoutes.discover, AppRouteNames.discover, 'início'),
       ],
     );
     addTearDown(router.dispose);
@@ -243,7 +251,7 @@ void main() {
         child: MaterialApp.router(routerConfig: router),
       ),
     );
-    if (pilhaDoParceiro) {
+    if (pilhaDoParceiro || (pelaInicio && !semInicioEmbaixo)) {
       await tester.pumpAndSettle();
       router.pushNamed(
         AppRouteNames.tournamentRegistrationWaiting,
@@ -827,7 +835,7 @@ void main() {
       // "X", não seta: `onBack` aqui SAI do fluxo, não desfaz um passo.
       expect(find.bySemanticsLabel('Voltar'), findsNothing);
       expect(
-        find.bySemanticsLabel('Fechar e voltar para o torneio'),
+        find.bySemanticsLabel('Fechar'),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const Key('spot-back')));
@@ -835,6 +843,41 @@ void main() {
 
       expect(rotasAbertas, contains('detalhe do torneio'));
       expect(rotasAbertas, isNot(contains('parceiro')));
+    });
+  });
+
+  group('aberta pelo card da Início', () {
+    for (final (saida, alvoDoToque) in [
+      ('o X', find.byKey(const Key('spot-back'))),
+      ('"Continuar no app"', find.text('Continuar no app')),
+    ]) {
+      testWidgets('$saida volta para a Início que estava embaixo', (
+        tester,
+      ) async {
+        await abrirTela(tester, tournament: torneio([dupla()]), pelaInicio: true);
+        expect(find.text('Falta Bruno aceitar'), findsOneWidget);
+
+        await tester.tap(alvoDoToque);
+        await tester.pumpAndSettle();
+
+        expect(find.text('início'), findsOneWidget);
+        expect(find.text('Falta Bruno aceitar'), findsNothing);
+        expect(rotasAbertas, isNot(contains('detalhe do torneio')));
+      });
+    }
+
+    testWidgets('sem nada embaixo, abre a Início', (tester) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        pelaInicio: true,
+        semInicioEmbaixo: true,
+      );
+
+      await tester.tap(find.byKey(const Key('spot-back')));
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, ['início']);
     });
   });
 
@@ -1113,7 +1156,7 @@ void main() {
     // A tela segue sozinha: nenhuma saída compete com ela.
     expect(find.text('Continuar no app'), findsNothing);
     expect(
-      find.bySemanticsLabel('Fechar e voltar para o torneio'),
+      find.bySemanticsLabel('Fechar'),
       findsNothing,
     );
     expect(find.byKey(const Key('waiting-ring-guest')), findsNothing);

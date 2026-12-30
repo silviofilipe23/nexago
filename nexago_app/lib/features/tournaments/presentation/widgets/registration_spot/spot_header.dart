@@ -65,7 +65,7 @@ class SpotHeader extends StatelessWidget {
                   onTap: onBack,
                 )
               : _ExitButton(
-                  label: 'Fechar e voltar para o torneio',
+                  label: 'Fechar',
                   glyph: SpotGlyph.close,
                   onTap: onBack,
                 ),

@@ -80,6 +80,7 @@ import '../../features/organizer/presentation/match_ops/organizer_match_quick_sc
 import '../../features/organizer/presentation/match_ops/organizer_match_validate_page.dart';
 import '../../features/organizer/presentation/match_ops/organizer_match_summary_page.dart';
 import '../../features/organizer/presentation/match_ops/organizer_match_insights_page.dart';
+import '../../features/tournaments/domain/tournament_registration_navigation.dart';
 import '../../features/tournaments/presentation/public_koc_board_page.dart';
 import '../../features/tournaments/presentation/public_match_live_page.dart';
 import '../../features/arena/domain/arena_manager_booking.dart';
@@ -2679,6 +2680,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             lgpdAccepted: state.uri.queryParameters['lgpd'] == '1',
             requestedStep: stepRequest?.step,
             requestedStepWaitingOnly: stepRequest?.waitingOnly ?? false,
+            isFromHome: registrationIsFromHome(state.uri.queryParameters),
           );
         },
       ),
@@ -2773,6 +2775,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 ? inviteId
                 : null,
             lgpdAccepted: state.uri.queryParameters['lgpd'] == '1',
+            isFromHome: registrationIsFromHome(state.uri.queryParameters),
           );
         },
       ),

@@ -11,6 +11,9 @@ class SpotCaseBody extends StatelessWidget {
     required this.child,
     this.glowY = 130,
     this.glow,
+    this.edgeTop,
+    this.edge,
+    this.aura,
     this.radius = SpotLook.caseRadius,
   });
 
@@ -24,6 +27,13 @@ class SpotCaseBody extends StatelessWidget {
 
   /// Sem ela, a luz laranja do lugar aceso.
   final Color? glow;
+
+  /// O fio de luz em volta. Sem eles, os da paleta.
+  final Color? edgeTop;
+  final Color? edge;
+
+  /// Uma luz em volta do estojo inteiro.
+  final Color? aura;
   final double radius;
   final Widget child;
 
@@ -36,7 +46,11 @@ class SpotCaseBody extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final light = glow ?? palette.caseGlow;
     return CustomPaint(
-      foregroundPainter: palette.edge(radius, top: palette.caseEdgeTop),
+      foregroundPainter: palette.edge(
+        radius,
+        top: edgeTop ?? palette.caseEdgeTop,
+        bottom: edge,
+      ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: corners,
@@ -45,6 +59,7 @@ class SpotCaseBody extends StatelessWidget {
             stops: const [0, 0.46, 1],
           ),
           boxShadow: [
+            if (aura case final aura?) BoxShadow(color: aura, blurRadius: 70),
             BoxShadow(
               color: palette.caseShadow,
               offset: const Offset(0, 28),

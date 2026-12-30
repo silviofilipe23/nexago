@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,8 @@ import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_spot/registration_spot_providers.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_waiting_ring/waiting_ring_time.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
@@ -26,10 +29,11 @@ import 'package:nexago_app/features/tournaments/presentation/registration_wizard
 /// cada rota-alvo com um builder que anota o nome e os query params.
 ///
 /// O `MediaQuery(disableAnimations: true)` em volta da tela não é decoração:
-/// o orbe de espera pulsa em `repeat()` e sem esse caminho nenhum
+/// o brilho do anel respira em `repeat()` e sem esse caminho nenhum
 /// `pumpAndSettle` assenta.
 void main() {
   const meuUid = 'atleta-1';
+  final agora = DateTime.now();
 
   TournamentCategoryOffer dupla({
     String id = 'masc',
@@ -79,6 +83,7 @@ void main() {
     String status = 'pending',
     String? registrationId,
     DateTime? expiresAt,
+    String nome = 'Bruno Alves',
   }) => TournamentPartnerInvite(
     id: id,
     tournamentId: 't1',
@@ -86,11 +91,13 @@ void main() {
     inviterUid: meuUid,
     inviterName: 'Eu Mesmo',
     inviteeUid: 'parceiro-1',
-    inviteeName: 'Bruno Alves',
+    inviteeName: nome,
     status: status,
     registrationId: registrationId,
-    createdAt: DateTime(2026, 8, 1),
-    expiresAt: expiresAt ?? DateTime(2027, 1, 1),
+    createdAt: agora.subtract(const Duration(hours: 1)),
+    // A lista de pendentes filtra pelo relógio de verdade: data fixa aqui
+    // vence um dia e derruba a suíte.
+    expiresAt: expiresAt ?? agora.add(const Duration(hours: 47)),
   );
 
   AthleteProfile perfil() => const AthleteProfile(
@@ -126,8 +133,12 @@ void main() {
     /// porteiro se substitui pela espera, então a busca de parceiro fica
     /// viva embaixo. É a pilha em que sair da espera pode cair na busca.
     bool pilhaDoParceiro = false,
+    bool reduzMovimento = true,
+    DateTime Function()? relogio,
+    Object? falhaAoCancelar,
+    Completer<void>? cancelamentoPreso,
   }) async {
-    // Tela alta o bastante pra caber o orbe + o cartão da dupla + os botões;
+    // Tela alta o bastante pra caber a vaga, os avisos e os botões;
     // o viewport padrão do teste corta antes do rodapé e o `tap` recusaria.
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -135,7 +146,9 @@ void main() {
 
     rotasAbertas = <String>[];
     destinoQueryParams = null;
-    servico = _FakeInviteService();
+    servico = _FakeInviteService()
+      ..failure = falhaAoCancelar
+      ..pending = cancelamentoPreso;
 
     GoRoute alvo(String path, String nome, String rotulo) => GoRoute(
       path: path,
@@ -156,7 +169,10 @@ void main() {
           path: AppRoutes.tournamentRegistrationWaiting,
           name: AppRouteNames.tournamentRegistrationWaiting,
           builder: (_, _) => MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
+            data: MediaQueryData(
+              size: const Size(800, 2400),
+              disableAnimations: reduzMovimento,
+            ),
             child: RegistrationWaitingPage(
               tournamentId: 't1',
               categoryId: categoryId,
@@ -203,6 +219,8 @@ void main() {
             't1',
           ).overrideWith((ref) => Stream.value(tournament)),
           tournamentPartnerInviteServiceProvider.overrideWithValue(servico),
+          if (relogio != null)
+            registrationSpotClockProvider.overrideWithValue(relogio),
           inviterTournamentPartnerInvitesProvider.overrideWith(
             (ref) => convitesStream ?? Stream.value(convites ?? [convite()]),
           ),
@@ -236,7 +254,7 @@ void main() {
       destinoQueryParams = null;
       return;
     }
-    if (convitesStream == null) {
+    if (convitesStream == null && reduzMovimento) {
       await tester.pumpAndSettle();
     } else {
       // Um stream que ainda não emitiu deixa a tela no loader, e o loader
@@ -246,6 +264,9 @@ void main() {
     }
   }
 
+  final cancelar = find.byKey(const Key('waiting-ring-ask-cancel'));
+  final confirmar = find.byKey(const Key('waiting-ring-cancel'));
+
   // ── a espera ─────────────────────────────────────────────────────────────
 
   testWidgets('mostra quem foi convidado e que a resposta ainda não veio', (
@@ -253,10 +274,41 @@ void main() {
   ) async {
     await abrirTela(tester, tournament: torneio([dupla()]));
 
-    expect(find.text('Aguardando confirmação'), findsOneWidget);
+    expect(find.text('Falta Bruno aceitar'), findsOneWidget);
     expect(find.text('Bruno Alves'), findsOneWidget);
-    expect(find.textContaining('Bruno recebeu'), findsOneWidget);
-    expect(find.textContaining('Sua vaga fica reservada por'), findsOneWidget);
+    expect(find.text('47 horas'), findsOneWidget);
+    expect(find.text('vale 47 horas'), findsOneWidget);
+    expect(find.text('a vaga nasce'), findsOneWidget);
+    expect(
+      find.text('Avisamos Bruno há 1 h, no app e no celular'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Pode sair: o app avisa quando Bruno aceitar'),
+      findsOneWidget,
+    );
+    // Sem inscrição não há vaga guardada, e a tela não pode dizer que há.
+    expect(find.textContaining('reservada'), findsNothing);
+    expect(find.text('Vaga guardada'), findsNothing);
+  });
+
+  testWidgets('o tempo que resta anda sozinho, minuto a minuto', (
+    tester,
+  ) async {
+    var relogio = agora;
+    await abrirTela(
+      tester,
+      tournament: torneio([dupla()]),
+      relogio: () => relogio,
+    );
+    expect(find.text('47 horas'), findsOneWidget);
+
+    relogio = agora.add(const Duration(hours: 41));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('6 horas'), findsOneWidget);
+    expect(find.text('47 horas'), findsNothing);
   });
 
   testWidgets(
@@ -267,12 +319,13 @@ void main() {
         tournament: torneio([dupla()], requireFormedPair: true),
       );
 
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
       expect(
-        find.textContaining('A vaga só é confirmada quando o parceiro aceitar'),
+        find.text('A vaga só é confirmada quando Bruno aceitar'),
         findsOneWidget,
       );
-      expect(find.textContaining('Sua vaga fica reservada por'), findsNothing);
+      expect(find.text('confirma a vaga'), findsOneWidget);
+      expect(find.textContaining('reservada'), findsNothing);
     },
   );
 
@@ -286,7 +339,7 @@ void main() {
       await abrirTela(tester, tournament: torneio([dupla()]));
 
       // Âncora: sem ela o `findsNothing` passaria com a tela em branco.
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
       expect(find.text('Continuar no app'), findsOneWidget);
       expect(find.text('Reenviar convite'), findsNothing);
     },
@@ -318,7 +371,7 @@ void main() {
         );
         convites.add([convite()]);
         await tester.pumpAndSettle();
-        expect(find.text('Aguardando confirmação'), findsOneWidget);
+        expect(find.text('Falta Bruno aceitar'), findsOneWidget);
 
         // O aceite carimba `status: accepted` e o `registrationId` no próprio
         // convite (`tournament-partner-invite.ts`).
@@ -333,8 +386,11 @@ void main() {
 
         // A virada tem de ficar visível: pular direto esconde do atleta o
         // único momento em que ele descobre que a dupla fechou.
-        expect(find.text('Parceiro confirmou'), findsOneWidget);
-        expect(find.textContaining('Bruno aceitou!'), findsOneWidget);
+        expect(find.text('Bruno aceitou'), findsOneWidget);
+        expect(
+          find.text('Dupla fechada. O uniforme abre agora.'),
+          findsOneWidget,
+        );
         expect(rotasAbertas, isEmpty);
 
         await tester.pump(const Duration(milliseconds: 1600));
@@ -363,6 +419,10 @@ void main() {
       convites.add([convite(status: 'accepted', registrationId: 'reg-nova')]);
       await tester.pump();
       await tester.pump();
+      expect(
+        find.text('Dupla fechada. O pagamento abre agora.'),
+        findsOneWidget,
+      );
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
 
@@ -412,11 +472,9 @@ void main() {
           lgpdAccepted: true,
         );
 
-        await tester.tap(find.text('Cancelar convite'));
+        await tester.tap(cancelar);
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.widgetWithText(FilledButton, 'Cancelar convite'),
-        );
+        await tester.tap(confirmar);
         await tester.pumpAndSettle();
 
         expect(servico.cancelInviteCalls, ['convite-1']);
@@ -427,19 +485,249 @@ void main() {
       },
     );
 
-    testWidgets('voltar no diálogo não cancela nada e não sai da tela', (
+    testWidgets('confirma dentro da vaga, sem diálogo por cima', (
       tester,
     ) async {
       await abrirTela(tester, tournament: torneio([dupla()]));
 
-      await tester.tap(find.text('Cancelar convite'));
+      await tester.tap(cancelar);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Voltar'));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Cancelar o convite para Bruno?'), findsOneWidget);
+      expect(
+        find.text(
+          'Você volta para a escolha da dupla. A inscrição ainda não foi '
+          'criada, então nada é perdido.',
+        ),
+        findsOneWidget,
+      );
+      // A barra sai: só "Voltar" e "Cancelar convite" respondem.
+      expect(cancelar, findsNothing);
+      expect(find.text('Continuar no app'), findsNothing);
+      expect(servico.cancelInviteCalls, isEmpty);
+    });
+
+    testWidgets('com a inscrição já criada, diz que a vaga continua guardada', (
+      tester,
+    ) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        registrationId: 'reg-solo',
+        snapshot: const TournamentRegistrationSnapshot(
+          registrationId: 'reg-solo',
+          isPaid: false,
+          paidAmount: 0,
+          partnerPending: true,
+          player1Id: meuUid,
+          participantUids: [meuUid],
+        ),
+      );
+      expect(find.text('Vaga guardada'), findsOneWidget);
+
+      await tester.tap(cancelar);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Só o convite é cancelado: a vaga continua guardada. Você volta '
+          'para a escolha da dupla.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('o disco dela também abre a confirmação, no toque', (
+      tester,
+    ) async {
+      await abrirTela(tester, tournament: torneio([dupla()]));
+
+      await tester.tap(find.byKey(const Key('waiting-ring-guest')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelar o convite para Bruno?'), findsOneWidget);
+    });
+
+    testWidgets('puxar o disco para o lado, além do limiar, pede para cancelar', (
+      tester,
+    ) async {
+      await abrirTela(tester, tournament: torneio([dupla()]));
+      final disco = find.byKey(const Key('waiting-ring-guest'));
+
+      final dedo = await tester.startGesture(tester.getCenter(disco));
+      await dedo.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
+      // A vaga cresce com a tela: aqui o passo é bem maior que o do desenho.
+      await dedo.moveBy(const Offset(220, 0));
+      await tester.pump();
+      expect(find.text('Solte para cancelar'), findsOneWidget);
+      expect(servico.cancelInviteCalls, isEmpty);
+
+      await dedo.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelar o convite para Bruno?'), findsOneWidget);
+      expect(servico.cancelInviteCalls, isEmpty);
+    });
+
+    testWidgets('em tela baixa, arrastar o disco na vertical rola a página', (
+      tester,
+    ) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()], requireFormedPair: true),
+      );
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pumpAndSettle();
+      final disco = find.byKey(const Key('waiting-ring-guest'));
+      final antes = tester.getCenter(disco);
+
+      // Um dedo de verdade nunca sobe em linha reta.
+      final dedo = await tester.startGesture(antes);
+      for (var passo = 0; passo < 10; passo++) {
+        await dedo.moveBy(const Offset(4, -12));
+        await tester.pump();
+        expect(find.text('Solte para cancelar'), findsNothing);
+      }
+      await dedo.up();
+      await tester.pumpAndSettle();
+
+      final depois = tester.getCenter(disco);
+      expect(depois.dy, lessThan(antes.dy - 40));
+      expect(depois.dx, antes.dx);
+      expect(find.text('Cancelar o convite para Bruno?'), findsNothing);
+      expect(servico.cancelInviteCalls, isEmpty);
+    });
+
+    testWidgets('soltar o disco perto do lugar não pede nada', (tester) async {
+      await abrirTela(tester, tournament: torneio([dupla()]));
+
+      await tester.drag(
+        find.byKey(const Key('waiting-ring-guest')),
+        const Offset(30, 10),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
+      expect(find.text('Cancelar o convite para Bruno?'), findsNothing);
+    });
+
+    testWidgets('o voltar do sistema fecha a confirmação, não a tela', (
+      tester,
+    ) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        pilhaDoParceiro: true,
+      );
+      await tester.tap(cancelar);
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelar o convite para Bruno?'), findsNothing);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
+      expect(rotasAbertas, isEmpty);
+    });
+
+    testWidgets('enquanto cancela, o botão gira e o resto trava', (
+      tester,
+    ) async {
+      final preso = Completer<void>();
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        cancelamentoPreso: preso,
+      );
+      await tester.tap(cancelar);
+      await tester.pumpAndSettle();
+      await tester.tap(confirmar);
+      await tester.pump();
+
+      expect(find.text('Cancelando'), findsOneWidget);
+      await tester.tap(confirmar);
+      await tester.tap(find.byKey(const Key('waiting-ring-keep')));
+      await tester.tap(find.byKey(const Key('spot-back')));
+      await tester.pump();
+      expect(servico.cancelInviteCalls, ['convite-1']);
+      expect(rotasAbertas, isEmpty);
+      expect(find.text('Cancelando'), findsOneWidget);
+
+      preso.complete();
+      await tester.pumpAndSettle();
+      expect(rotasAbertas, ['parceiro']);
+    });
+
+    testWidgets(
+      'falhou: o motivo fica dentro da vaga, com tentar de novo e manter',
+      (tester) async {
+        await abrirTela(
+          tester,
+          tournament: torneio([dupla()]),
+          falhaAoCancelar: StateError('rede'),
+        );
+        await tester.tap(cancelar);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmar);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Não foi possível cancelar o convite. Tente novamente.'),
+          findsOneWidget,
+        );
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.textContaining('StateError'), findsNothing);
+        expect(rotasAbertas, isEmpty);
+
+        servico.failure = null;
+        await tester.tap(find.text('Tentar de novo'));
+        await tester.pumpAndSettle();
+
+        expect(servico.cancelInviteCalls, ['convite-1', 'convite-1']);
+        expect(rotasAbertas, contains('parceiro'));
+      },
+    );
+
+    testWidgets('a recusa do servidor aparece com a frase dele; dá para manter', (
+      tester,
+    ) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        falhaAoCancelar: TournamentPartnerInviteException(
+          'Este convite já foi respondido.',
+        ),
+      );
+      await tester.tap(cancelar);
+      await tester.pumpAndSettle();
+      await tester.tap(confirmar);
+      await tester.pumpAndSettle();
+      expect(find.text('Este convite já foi respondido.'), findsOneWidget);
+
+      await tester.tap(find.text('Manter convite'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Este convite já foi respondido.'), findsNothing);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
+      expect(cancelar, findsOneWidget);
+      expect(rotasAbertas, isEmpty);
+    });
+
+    testWidgets('voltar na confirmação não cancela nada e não sai da tela', (
+      tester,
+    ) async {
+      await abrirTela(tester, tournament: torneio([dupla()]));
+
+      await tester.tap(cancelar);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Voltar'));
       await tester.pumpAndSettle();
 
       expect(servico.cancelInviteCalls, isEmpty);
       expect(rotasAbertas, isEmpty);
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
     });
   });
 
@@ -458,7 +746,7 @@ void main() {
         tournament: torneio([dupla()]),
         pilhaDoParceiro: true,
       );
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
 
       await tester.tap(find.text('Continuar no app'));
       await tester.pumpAndSettle();
@@ -478,8 +766,12 @@ void main() {
       );
 
       // "X", não seta: `onBack` aqui SAI do fluxo, não desfaz um passo.
-      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      expect(find.bySemanticsLabel('Voltar'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Fechar e voltar para o torneio'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('spot-back')));
       await tester.pumpAndSettle();
 
       expect(rotasAbertas, contains('detalhe do torneio'));
@@ -540,12 +832,35 @@ void main() {
       expect(rotasAbertas, isEmpty);
     });
 
-    testWidgets('do aviso, o caminho é escolher outro parceiro', (
+    testWidgets('a recusa diz que nada foi cobrado', (tester) async {
+      await abrirEDerrubar(tester, desfecho: convite(status: 'declined'));
+
+      expect(
+        find.text('Nada foi cobrado.\nConvide outra pessoa para a dupla.'),
+        findsOneWidget,
+      );
+      expect(find.text('Lugar aberto'), findsOneWidget);
+      expect(find.text('Cancelar convite'), findsNothing);
+      expect(find.text('Continuar no app'), findsOneWidget);
+    });
+
+    testWidgets('o lugar reaberto também leva à escolha', (tester) async {
+      await abrirEDerrubar(tester, desfecho: convite(status: 'declined'));
+
+      await tester.tap(find.byKey(const Key('waiting-ring-open')));
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, contains('parceiro'));
+      expect(destinoQueryParams?['categoryId'], 'masc');
+      expect(destinoQueryParams?['lgpd'], '1');
+    });
+
+    testWidgets('do aviso, o caminho é escolher outra pessoa', (
       tester,
     ) async {
       await abrirEDerrubar(tester, desfecho: convite(status: 'declined'));
 
-      await tester.tap(find.text('Escolher outro parceiro'));
+      await tester.tap(find.text('Escolher outra pessoa'));
       await tester.pumpAndSettle();
 
       expect(rotasAbertas, contains('parceiro'));
@@ -652,7 +967,7 @@ void main() {
       // inscrição no aceite.
       await abrirTela(tester, tournament: torneio([dupla()]));
 
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
       expect(
         find.text('Garantir vaga pagando o valor integral'),
         findsNothing,
@@ -667,7 +982,7 @@ void main() {
         snapshot: reservaSolo(isPaid: true),
       );
 
-      expect(find.text('Aguardando confirmação'), findsOneWidget);
+      expect(find.text('Falta Bruno aceitar'), findsOneWidget);
       expect(
         find.text('Garantir vaga pagando o valor integral'),
         findsNothing,
@@ -697,8 +1012,8 @@ void main() {
             inviteeUid: 'parceiro-2',
             inviteeName: 'Carlos Dias',
             status: 'pending',
-            createdAt: DateTime(2026, 8, 2),
-            expiresAt: DateTime(2027, 1, 1),
+            createdAt: agora.subtract(const Duration(minutes: 5)),
+            expiresAt: agora.add(const Duration(hours: 48)),
           ),
         ],
       );
@@ -706,9 +1021,9 @@ void main() {
       expect(find.text('Carlos Dias'), findsOneWidget);
       expect(find.text('Bruno Alves'), findsNothing);
 
-      await tester.tap(find.text('Cancelar convite'));
+      await tester.tap(cancelar);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Cancelar convite'));
+      await tester.tap(confirmar);
       await tester.pumpAndSettle();
 
       expect(servico.cancelInviteCalls, ['convite-2']);
@@ -734,8 +1049,140 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Parceiro confirmou'), findsOneWidget);
+    expect(find.text('Bruno aceitou'), findsOneWidget);
     expect(find.text('Cancelar convite'), findsNothing);
+    // A tela segue sozinha: nenhuma saída compete com ela.
+    expect(find.text('Continuar no app'), findsNothing);
+    expect(
+      find.bySemanticsLabel('Fechar e voltar para o torneio'),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('waiting-ring-guest')), findsNothing);
+  });
+
+  // ── avisar por mensagem ──────────────────────────────────────────────────
+
+  group('avisar por mensagem', () {
+    testWidgets('abre o compartilhar com o nome do torneio e nada mais', (
+      tester,
+    ) async {
+      final enviados = <String>[];
+      const canal = MethodChannel('dev.fluttercommunity.plus/share');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, (
+        chamada,
+      ) async {
+        enviados.add((chamada.arguments as Map)['text'] as String);
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          canal,
+          null,
+        ),
+      );
+      await abrirTela(tester, tournament: torneio([dupla()]));
+
+      await tester.tap(find.text('Avisar Bruno por mensagem'));
+      await tester.pumpAndSettle();
+
+      expect(
+        enviados.single,
+        startsWith(
+          'Te chamei para jogar o Copa de Teste comigo. Abre o nexaGO e '
+          'aceita o convite.',
+        ),
+      );
+      expect(enviados.single, isNot(contains('http')));
+      expect(enviados.single, isNot(contains('Bruno')));
+    });
+
+    testWidgets('não divide a tela com "Garantir vaga"', (tester) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        registrationId: 'reg-solo',
+        snapshot: const TournamentRegistrationSnapshot(
+          registrationId: 'reg-solo',
+          isPaid: false,
+          paidAmount: 0,
+          partnerPending: true,
+          player1Id: meuUid,
+          participantUids: [meuUid],
+        ),
+      );
+
+      expect(
+        find.text('Garantir vaga pagando o valor integral'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('100,00 e sua dupla entra sem taxa'),
+        findsOneWidget,
+      );
+      expect(find.text('Avisar Bruno por mensagem'), findsNothing);
+    });
+  });
+
+  // ── movimento ────────────────────────────────────────────────────────────
+
+  testWidgets('em tela baixa rola até o fim, com a barra sempre ao alcance', (
+    tester,
+  ) async {
+    await abrirTela(
+      tester,
+      tournament: torneio([dupla()], requireFormedPair: true),
+    );
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final barra = tester.getRect(cancelar);
+    expect(barra.bottom, lessThan(640));
+
+    await tester.drag(find.text('Dupla Masculina'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(cancelar), barra);
+    expect(
+      tester.getRect(find.byKey(const Key('waiting-ring-message'))).bottom,
+      lessThan(barra.top),
+    );
+  });
+
+  testWidgets('com "reduzir movimento" nada fica animando', (tester) async {
+    await abrirTela(tester, tournament: torneio([dupla()]));
+
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('com movimento, o aceite cabe no tempo que a tela fica de pé', (
+    tester,
+  ) async {
+    final convites = StreamController<List<TournamentPartnerInvite>>();
+    addTearDown(convites.close);
+    await abrirTela(
+      tester,
+      tournament: torneio([dupla()]),
+      convitesStream: convites.stream,
+      reduzMovimento: false,
+    );
+    convites.add([convite()]);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    convites.add([convite(status: 'accepted', registrationId: 'reg-nova')]);
+    await tester.pump();
+    await tester.pump();
+    // Primeiro o anel fecha; depois os dois ficam juntos.
+    expect(find.text('Bruno aceitou'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 330));
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.text('Bruno aceitou'), findsOneWidget);
+    expect(rotasAbertas, isEmpty);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(rotasAbertas, contains('pagamento'));
   });
 
   // ── o rótulo do prazo ────────────────────────────────────────────────────
@@ -783,9 +1230,17 @@ class _FakeInviteService implements TournamentPartnerInviteService {
   final cancelInviteCalls = <String>[];
   final cancelRegistrationCalls = <String>[];
 
+  /// O cancelamento falha assim.
+  Object? failure;
+
+  /// O cancelamento só responde quando este completar.
+  Completer<void>? pending;
+
   @override
   Future<void> cancelInvite(String inviteId, {bool asDecline = false}) async {
     cancelInviteCalls.add(inviteId);
+    await pending?.future;
+    if (failure case final failure?) throw failure;
   }
 
   @override

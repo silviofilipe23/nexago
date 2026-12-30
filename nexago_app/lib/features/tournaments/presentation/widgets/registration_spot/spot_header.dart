@@ -8,6 +8,18 @@ import 'spot_look.dart';
 import 'spot_photo.dart';
 import 'spot_text.dart';
 
+/// O botão à esquerda do cabeçalho.
+enum SpotHeaderExit {
+  /// Desfaz um passo.
+  back,
+
+  /// Sai do fluxo.
+  close,
+
+  /// Sem saída: a tela segue sozinha.
+  none,
+}
+
 /// Voltar, o torneio e a capa dele.
 class SpotHeader extends StatelessWidget {
   const SpotHeader({
@@ -18,6 +30,7 @@ class SpotHeader extends StatelessWidget {
     required this.width,
     required this.onBack,
     this.step,
+    this.exit = SpotHeaderExit.back,
   });
 
   final String name;
@@ -32,6 +45,7 @@ class SpotHeader extends StatelessWidget {
 
   /// `null` com tudo travado.
   final VoidCallback? onBack;
+  final SpotHeaderExit exit;
 
   /// Acima disso o nome vai em corpo menor, com a etapa na linha de baixo.
   static const int _longName = 40;
@@ -41,9 +55,21 @@ class SpotHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = SpotPalette.of(context);
     return Row(
-      spacing: _gap,
       children: [
-        _BackButton(onTap: onBack),
+        _ExitSlot(
+          isShown: exit != SpotHeaderExit.none,
+          child: exit == SpotHeaderExit.back
+              ? _ExitButton(
+                  label: 'Voltar',
+                  glyph: SpotGlyph.back,
+                  onTap: onBack,
+                )
+              : _ExitButton(
+                  label: 'Fechar e voltar para o torneio',
+                  glyph: SpotGlyph.close,
+                  onTap: onBack,
+                ),
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,8 +100,10 @@ class SpotHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (cover.hasPhoto)
+        if (cover.hasPhoto) ...[
+          const SizedBox(width: _gap),
           ExcludeSemantics(child: SpotCoverThumb(cover: cover)),
+        ],
       ],
     );
   }
@@ -86,7 +114,10 @@ class SpotHeader extends StatelessWidget {
     return _BalancedText(
       isLong ? name.replaceFirst(' · ', '\n') : name,
       maxLines: 3,
-      width: width - side * (cover.hasPhoto ? 2 : 1),
+      width:
+          width -
+          (exit == SpotHeaderExit.none ? _ExitSlot.collapsed : side) -
+          (cover.hasPhoto ? side : 0),
       style: SpotText.sora(
         isLong ? 13.5 : 15,
         color: palette.text,
@@ -97,9 +128,53 @@ class SpotHeader extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onTap});
+/// O botão e a folga dele até o nome. Sem saída, os dois se recolhem e o nome
+/// encosta na margem do texto.
+class _ExitSlot extends StatelessWidget {
+  const _ExitSlot({required this.isShown, required this.child});
 
+  final bool isShown;
+  final Widget child;
+
+  static const double _open = SpotLook.minTarget + SpotHeader._gap;
+  static const double collapsed = SpotLook.textInset - SpotLook.margin;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: isShown ? 1 : 0),
+    duration: SpotLook.motion(context, SpotLook.merge),
+    curve: SpotLook.curve,
+    builder: (_, t, child) => SizedBox(
+      width: collapsed + (_open - collapsed) * t,
+      height: SpotLook.minTarget,
+      child: t == 0
+          ? null
+          : Opacity(
+              opacity: t,
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                minWidth: SpotLook.minTarget,
+                maxWidth: SpotLook.minTarget,
+                child: child,
+              ),
+            ),
+    ),
+    child: IgnorePointer(
+      ignoring: !isShown,
+      child: ExcludeSemantics(excluding: !isShown, child: child),
+    ),
+  );
+}
+
+class _ExitButton extends StatelessWidget {
+  const _ExitButton({
+    required this.label,
+    required this.glyph,
+    required this.onTap,
+  });
+
+  final String label;
+  final SpotGlyph glyph;
   final VoidCallback? onTap;
 
   @override
@@ -108,7 +183,7 @@ class _BackButton extends StatelessWidget {
     const size = SpotLook.minTarget;
     return SpotPressable(
       key: const Key('spot-back'),
-      label: 'Voltar',
+      label: label,
       onTap: onTap,
       child: CustomPaint(
         foregroundPainter: palette.edge(
@@ -127,8 +202,8 @@ class _BackButton extends StatelessWidget {
                 : palette.glass.first,
           ),
           child: SpotIcon(
-            SpotGlyph.back,
-            size: 22,
+            glyph,
+            size: glyph == SpotGlyph.close ? 19 : 22,
             color: palette.text,
             stroke: 2.2,
           ),

@@ -18,6 +18,7 @@ class SpotDisc extends StatelessWidget {
     this.isLitFromRight = false,
     this.light = AppColors.brand,
     this.hasEntrance = true,
+    this.isFlat = false,
   });
 
   final RegistrationSpotSeat seat;
@@ -31,6 +32,9 @@ class SpotDisc extends StatelessWidget {
 
   /// O disco pousa ao aparecer. Sem isto ele já nasce no lugar.
   final bool hasEntrance;
+
+  /// Encostado no fundo, com a sombra curta.
+  final bool isFlat;
 
   static const double _rim = 6;
   static const double _drop = 14;
@@ -88,11 +92,12 @@ class SpotDisc extends StatelessWidget {
       colors: [Color(0xFFFFFFFF), Color(0xFFC9C9D0), Color(0xFF9C9CA6)],
     ),
     boxShadow: [
-      BoxShadow(
-        color: palette.discShadow,
-        offset: const Offset(0, 12),
-        blurRadius: 18,
-      ),
+      if (!isFlat)
+        BoxShadow(
+          color: palette.discShadow,
+          offset: const Offset(0, 12),
+          blurRadius: 18,
+        ),
       BoxShadow(
         color: palette.discShadow,
         offset: const Offset(0, 2),

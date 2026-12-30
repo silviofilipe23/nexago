@@ -202,7 +202,7 @@ class _ChosenDisc extends StatelessWidget {
       return Positioned(
         right: -badge * 0.1,
         top: -badge * 0.1,
-        child: _Badge(
+        child: PartnerSeatBadge(
           size: badge,
           color: PartnerSeatLook.amber,
           rim: palette.recess,
@@ -219,7 +219,7 @@ class _ChosenDisc extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: state.isLocked ? 0 : 1,
         duration: SpotLook.motion(context, SpotLook.light),
-        child: _Badge(
+        child: PartnerSeatBadge(
           size: state.isTeam ? 24 : 28,
           color: const Color(0xFF2A2729),
           rim: palette.recess,
@@ -234,8 +234,10 @@ class _ChosenDisc extends StatelessWidget {
   }
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge({
+/// O selo no canto de um disco.
+class PartnerSeatBadge extends StatelessWidget {
+  const PartnerSeatBadge({
+    super.key,
     required this.size,
     required this.color,
     required this.rim,

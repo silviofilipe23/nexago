@@ -23,6 +23,8 @@ class PartnerSeatScaffold extends StatelessWidget {
     this.isLit = true,
     this.isAmber = false,
     this.isSearching = false,
+    this.exit = SpotHeaderExit.back,
+    this.halo,
   });
 
   final SpotTournament tournament;
@@ -41,6 +43,10 @@ class PartnerSeatScaffold extends StatelessWidget {
 
   /// Com o teclado aberto: em tela baixa o cabeçalho sai para sobrar lista.
   final bool isSearching;
+  final SpotHeaderExit exit;
+
+  /// A luz do fundo, no lugar da que [isLit] e [isAmber] dão.
+  final Widget? halo;
 
   static const double _minTop = 24;
   static const double _shortStage = 400;
@@ -67,12 +73,13 @@ class PartnerSeatScaffold extends StatelessWidget {
         final foot = footer;
         return Stack(
           children: [
-            SpotHalo(
-              isLit: isLit,
-              color: isAmber
-                  ? PartnerSeatLook.amber.withValues(alpha: _amberHalo)
-                  : null,
-            ),
+            halo ??
+                SpotHalo(
+                  isLit: isLit,
+                  color: isAmber
+                      ? PartnerSeatLook.amber.withValues(alpha: _amberHalo)
+                      : null,
+                ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 inset,
@@ -97,6 +104,7 @@ class PartnerSeatScaffold extends StatelessWidget {
                         cover: tournament.cover,
                         width: width - SpotLook.margin * 2,
                         onBack: onBack,
+                        exit: exit,
                       ),
                     ),
                   Expanded(child: body(context, width)),

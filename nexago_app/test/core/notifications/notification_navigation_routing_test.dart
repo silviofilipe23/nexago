@@ -107,7 +107,7 @@ Future<(WidgetRef, GoRouter)> _pumpApp(
 
 void main() {
   testWidgets(
-    'cold start com sessão: o toque abre a tela de convite de dupla',
+    'cold start com sessão: o convite de dupla espera a tela de abertura',
     (tester) async {
       // A sessão só é restaurada depois do toque — é o cold start real.
       final (ref, router) = await _pumpApp(
@@ -129,8 +129,10 @@ void main() {
       await navigation;
       await tester.pumpAndSettle();
 
-      expect(_location(router), _invitePath);
-      expect(ref.read(pendingDeepLinkPathProvider), isNull);
+      // Toda abertura passa pela tela de carregamento, que depois consome
+      // o destino guardado.
+      expect(_location(router), AppRoutes.authLoading);
+      expect(ref.read(pendingDeepLinkPathProvider), _invitePath);
     },
   );
 
@@ -206,6 +208,8 @@ void main() {
         tester,
         authStream: Stream<User?>.value(MockUser(uid: 'atleta-1')),
       );
+      // App já aberto: a tela de carregamento ficou para trás.
+      ref.read(sessionBootstrapProvider.notifier).markComplete();
 
       final navigation = navigateFromNotificationData(
         payload,
@@ -221,7 +225,7 @@ void main() {
     });
   });
 
-  testWidgets('cold start com sessão: o push do blog abre o post', (
+  testWidgets('cold start com sessão: o post do blog espera a abertura', (
     tester,
   ) async {
     final (ref, router) = await _pumpApp(
@@ -243,7 +247,8 @@ void main() {
     await navigation;
     await tester.pumpAndSettle();
 
-    expect(_location(router), _blogPostPath);
+    expect(_location(router), AppRoutes.authLoading);
+    expect(ref.read(pendingDeepLinkPathProvider), _blogPostPath);
   });
 
   testWidgets(

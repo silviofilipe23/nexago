@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -120,6 +121,10 @@ Future<LoadingHarness> pumpLoadingPage(
   WidgetTester tester, {
   List<LoadingScript> scripts = const [LoadingScript.typical],
   RunPostLoginBootstrap? bootstrap,
+
+  /// A sessão como o aparelho a entrega na abertura; sem isso ela já está
+  /// lida quando a tela monta.
+  Stream<User?>? session,
   Future<String> Function()? destination,
   String? accountName = 'Bia Martins',
   AppMobileRole? role = AppMobileRole.athlete,
@@ -158,6 +163,7 @@ Future<LoadingHarness> pumpLoadingPage(
       ...overrides,
       firebaseAuthProvider.overrideWithValue(firebase),
       authServiceProvider.overrideWithValue(auth),
+      if (session != null) authProvider.overrideWith((ref) => session),
       athleteProfileProvider.overrideWith(
         (ref) => profileStream ?? Stream.value(profile),
       ),
@@ -175,7 +181,7 @@ Future<LoadingHarness> pumpLoadingPage(
     ],
   );
   addTearDown(container.dispose);
-  await container.read(authProvider.future);
+  if (session == null) await container.read(authProvider.future);
 
   GoRoute page(String path, String text) => GoRoute(
         path: path,
@@ -190,6 +196,7 @@ Future<LoadingHarness> pumpLoadingPage(
       ),
       GoRoute(path: AppRoutes.discover, builder: (_, _) => home),
       page(AppRoutes.athleteOnboardingWelcome, 'cadastro'),
+      page(AppRoutes.login, 'login'),
       page(AppRoutes.organizerHome, 'organizador'),
     ],
   );

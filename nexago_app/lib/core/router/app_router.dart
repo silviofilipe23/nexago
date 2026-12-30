@@ -454,7 +454,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       final isPublicRoute = path.startsWith('/convite/');
 
       if (authAsync.isLoading) {
-        return null;
+        // Abertura do app, com a sessão ainda sendo lida do aparelho: a
+        // tela de carregamento entra já, em vez de a Início aparecer antes.
+        final opening = !authAsync.hasValue &&
+            !isAuthRoute &&
+            !isPublicRoute &&
+            path != AppRoutes.authLoading;
+        if (!opening) return null;
+        if (path != AppRoutes.discover) {
+          ref.read(pendingDeepLinkPathProvider.notifier).state =
+              state.uri.toString();
+        }
+        return AppRoutes.authLoading;
       }
       if (authAsync.hasError) {
         return AppRoutes.login;

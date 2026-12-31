@@ -141,7 +141,11 @@ mixin RegistrationExits<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     );
   }
 
-  Future<void> contactOrganizer(String tournamentName) async {
+  /// [message]: sem ela, o recado fala do pedido de cancelamento.
+  Future<void> contactOrganizer(
+    String tournamentName, {
+    String? message,
+  }) async {
     if (isContactingOrganizer) return;
     setState(() => isContactingOrganizer = true);
     try {
@@ -162,8 +166,9 @@ mixin RegistrationExits<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final url = ArenaBookingSuccessActions.buildWhatsAppUrl(
         phone: contact.whatsappPhone,
         message:
+            message ??
             'Olá! Sou atleta inscrito no $tournamentName e pedi o '
-            'cancelamento da minha inscrição.',
+                'cancelamento da minha inscrição.',
       );
       final uri = url != null ? Uri.tryParse(url) : null;
       if (uri == null) {

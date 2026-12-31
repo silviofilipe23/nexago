@@ -1,675 +1,460 @@
-// Widget tests do passo 1 do wizard de substituição (Task 5 da jornada v2):
-// título/subtítulo, radios com nome+papel por `replaceableUids`, motivo
-// (chip único opcional + nota livre) e a navegação pro passo 2 já carregando
-// `replacedUid`/`replacedName`/`reason`/`reasonNote`. Quem pode substituir
-// quem já é coberto por `tournament_substitution_logic_test.dart`
-// (`substitutionReplaceableUids`) — aqui assume-se `replaceableUids` pronto,
-// como a tela real recebe (via `myTournamentRegistrationsProvider` + gate).
-//
-// Migra a cobertura "radios/nomes" e "revelar passo 2" que antes vivia em
-// `tournament_substitution_sheet_test.dart` (sheet aposentado nesta task).
-import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:nexago_app/core/auth/auth_providers.dart';
-import 'package:nexago_app/core/profiles/app_user_profile.dart';
-import 'package:nexago_app/core/profiles/users_repository.dart';
-import 'package:nexago_app/core/router/routes.dart';
-import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/tournaments/data/my_tournament_registrations_repository.dart';
-import 'package:nexago_app/features/tournaments/data/partner_search_service.dart';
-import 'package:nexago_app/features/tournaments/data/recent_partners_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
+import 'package:nexago_app/features/tournaments/domain/partner_swap/partner_swap_roster.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite.dart';
+
+import 'partner_swap/partner_swap_choose_test_support.dart';
+import 'partner_swap/partner_swap_follow_test_support.dart';
+import 'registration_spot/registration_terms_test_support.dart'
+    show loadSpotFonts, settleSpot;
+
+const _team = ['bia', 'mari', 'ju', 'lu'];
+
+MyTournamentRegistration _reg({
+  required List<String> uids,
+  String genderType = '',
+  bool partnerPending = false,
+  int? teamSize,
+}) => MyTournamentRegistration(
+  registrationId: 'reg',
+  tournamentId: 't1',
+  tournamentName: 'Open de Verão Areia Viva',
+  dateLabel: '16 jan',
+  statusLabel: 'Confirmada',
+  isPaid: true,
+  partnerPending: partnerPending,
+  categoryId: 'c1',
+  participantUids: uids,
+  captainUid: 'bia',
+  teamSize: teamSize,
+  category: TournamentCategoryOffer(
+    id: 'c1',
+    name: 'Mista',
+    entryFee: 180,
+    genderType: genderType,
+  ),
+);
+
+class _NoWhatsAppServer extends FakeSwapServer {
+  @override
+  Future<TournamentOrganizerContact> organizerContact(String _) async =>
+      const TournamentOrganizerContact(
+        name: 'Organização',
+        whatsappPhone: '',
+        email: '',
+      );
+}
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+Future<void> _back(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await settleSpot(tester);
+}
 
 void main() {
-  const meuUid = 'me';
-  const tournamentId = 't1';
-  const registrationId = 'reg-1';
+  setUpAll(loadSpotFonts);
 
-  AppUserProfile perfil(String uid, String nome) =>
-      AppUserProfile(uid: uid, fullName: nome);
+  group('dupla', () {
+    testWidgets('abre com a outra pessoa saindo e os recentes à mão', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester);
 
-  MyTournamentRegistration inscricao({
-    List<String> participantUids = const [meuUid, 'ana', 'bia'],
-    int? teamSize,
-    String? captainUid,
-  }) =>
-      MyTournamentRegistration(
-        registrationId: registrationId,
-        tournamentId: tournamentId,
-        tournamentName: 'Copa de Teste',
-        dateLabel: '20 ago',
-        statusLabel: 'Confirmada',
-        isPaid: true,
-        categoryId: 'trio',
-        participantUids: participantUids,
-        teamSize: teamSize,
-        captainUid: captainUid,
-        category: TournamentCategoryOffer(
-          id: 'trio',
-          name: 'Trio Misto',
-          entryFee: 150,
-          genderType: 'mixed',
-          teamSize: teamSize,
-        ),
-      );
-
-  late _FakeUsersRepository users;
-  late _FakeRecentPartnersRepository recentes;
-
-  /// Mesmo padrão de assentamento do sheet antigo: dois `pump()` (gesto +
-  /// microtask do `setState`) e um `pump` com duração pra animações finitas
-  /// (push/pop de rota, SnackBar) sem usar `pumpAndSettle` — o passo 2 chega
-  /// a ter `CircularProgressIndicator` (animação contínua) na busca.
-  Future<void> assentar(WidgetTester tester) async {
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-  }
-
-  Future<void> abrirWizard(
-    WidgetTester tester, {
-    required MyTournamentRegistration registration,
-    Map<String, AppUserProfile> perfis = const {},
-  }) async {
-    users = _FakeUsersRepository(perfis);
-    recentes = _FakeRecentPartnersRepository(const []);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authProvider.overrideWith(
-            (ref) => Stream.value(
-              MockUser(uid: meuUid, displayName: 'Eu Mesmo'),
-            ),
-          ),
-          myTournamentRegistrationsProvider.overrideWith(
-            (ref) => Stream.value([registration]),
-          ),
-          usersRepositoryProvider.overrideWithValue(users),
-          recentPartnersRepositoryProvider.overrideWithValue(recentes),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.dark,
-          home: const TournamentSubstitutionWizardPage(
-            tournamentId: tournamentId,
-            registrationId: registrationId,
-          ),
-        ),
-      ),
-    );
-    await assentar(tester);
-  }
-
-  group('AppBar e headline', () {
-    testWidgets('dupla: "Substituir parceiro" + subtítulo torneio · categoria',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(participantUids: const [meuUid, 'ana']),
-        perfis: {meuUid: perfil(meuUid, 'Eu Mesmo'), 'ana': perfil('ana', 'Ana Souza')},
-      );
-
-      expect(find.text('Substituir parceiro'), findsOneWidget);
-      expect(find.text('Copa de Teste · Trio Misto'), findsOneWidget);
-      expect(find.text('Quem não vai poder jogar?'), findsOneWidget);
-      expect(
-        find.text(
-          'A vaga da dupla continua sua. Só precisamos saber quem sai e '
-          'quem entra no lugar.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Mari sai'), findsOneWidget);
+      expect(_key('tray-carol'), findsOneWidget);
+      expect(_key('partner-swap-send'), findsNothing);
     });
 
-    testWidgets('equipe: "Substituir atleta" + sub com "equipe"',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(
-          participantUids: const [meuUid, 'p2', 'p3'],
-          teamSize: 3,
-          captainUid: meuUid,
-        ),
-      );
+    testWidgets('quem já está na inscrição não aparece nos recentes', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester, recents: const ['mari', 'bia', 'carol']);
 
-      expect(find.text('Substituir atleta'), findsOneWidget);
-      expect(
-        find.text(
-          'A vaga da equipe continua sua. Só precisamos saber quem sai e '
-          'quem entra no lugar.',
-        ),
-        findsOneWidget,
-      );
-    });
-  });
-
-  group('radios — nome e papel por replaceableUid', () {
-    testWidgets('dupla: uma opção por participante, "Você"/"Sua vaga" + '
-        'nome/"Parceiro · confirmado" do parceiro', (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(participantUids: const [meuUid, 'ana']),
-        perfis: {meuUid: perfil(meuUid, 'Eu Mesmo'), 'ana': perfil('ana', 'Ana Souza')},
-      );
-
-      expect(find.byType(RadioListTile<String>), findsNWidgets(2));
-      expect(find.text('Você'), findsOneWidget);
-      expect(find.text('Sua vaga'), findsOneWidget);
-      expect(find.text('Ana Souza'), findsOneWidget);
-      expect(find.text('Parceiro · confirmado'), findsOneWidget);
+      expect(_key('tray-mari'), findsNothing);
+      expect(_key('tray-bia'), findsNothing);
+      expect(_key('tray-carol'), findsOneWidget);
     });
 
-    testWidgets('equipe: só integrantes (nunca o capitão) e papel "Integrante"',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(
-          participantUids: const [meuUid, 'p2', 'p3'],
-          teamSize: 3,
-          captainUid: meuUid,
-        ),
-        perfis: {
-          meuUid: perfil(meuUid, 'Eu Mesmo'),
-          'p2': perfil('p2', 'Léo Reis'),
-          'p3': perfil('p3', 'Caio Mota'),
+    testWidgets('manda motivo e recado, e abre o acompanhamento', (
+      tester,
+    ) async {
+      final server = FakeSwapServer();
+      await pumpSwapChoose(tester, server: server);
+
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-reason');
+      await tapSwapKey(tester, 'reason-lesao');
+      await tester.enterText(_key('partner-swap-note'), ' Torceu o pé. ');
+      await tapSwapKey(tester, 'partner-swap-reason-done');
+      expect(find.text('Motivo: Lesão'), findsOneWidget);
+      await tapSwapKey(tester, 'partner-swap-send');
+
+      expect(server.sent, [
+        {
+          'registrationId': 'reg',
+          'replacedUid': 'mari',
+          'replacedName': 'Mari Costa',
+          'inviteeUid': 'carol',
+          'inviteeName': 'Carol Duarte',
+          'inviterName': 'Bia Martins',
+          'reason': 'lesao',
+          'reasonNote': 'Torceu o pé.',
         },
-      );
-
-      expect(find.byType(RadioListTile<String>), findsNWidgets(2));
-      // O capitão (viewer) não pode se auto-substituir na equipe.
-      expect(find.text('Você'), findsNothing);
-      expect(find.text('Léo Reis'), findsOneWidget);
-      expect(find.text('Caio Mota'), findsOneWidget);
-      expect(find.text('Integrante'), findsNWidgets(2));
+      ]);
+      expect(find.text('rota: convite t1 i2'), findsOneWidget);
     });
 
-    testWidgets(
-        '"Capitão da inscrição" aparece quando a própria vaga é a do captainUid',
-        (tester) async {
-      // Combinação defensiva: `substitutionReplaceableUids` só olha
-      // `captainUid` pra equipe (trio+), mas a copy prevê o rótulo pra
-      // qualquer vaga própria marcada como capitã — cobre a UI mesmo que o
-      // domínio atual não produza esse caso pra dupla.
-      await abrirWizard(
-        tester,
-        registration: inscricao(
-          participantUids: const [meuUid, 'ana'],
-          captainUid: meuUid,
-        ),
-      );
+    testWidgets('dando o próprio lugar, o convite leva o nome de verdade', (
+      tester,
+    ) async {
+      final server = FakeSwapServer();
+      await pumpSwapChoose(tester, server: server);
 
-      expect(find.text('Você'), findsOneWidget);
-      expect(find.text('Capitão da inscrição'), findsOneWidget);
+      await tapSwapKey(tester, 'partner-swap-other-leaves');
+      expect(find.text('Você sai'), findsOneWidget);
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-send');
+
+      expect(server.sent.single['replacedUid'], 'bia');
+      expect(server.sent.single['replacedName'], 'Bia Martins');
+      expect(server.sent.single['reason'], isNull);
+      expect(server.sent.single['reasonNote'], isNull);
     });
 
-    testWidgets('perfil não resolvido cai no rótulo genérico "Atleta"',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(participantUids: const [meuUid, 'ana']),
-        perfis: const {},
-      );
+    testWidgets('trocar quem sai limpa o motivo e mantém quem entra', (
+      tester,
+    ) async {
+      final server = FakeSwapServer();
+      await pumpSwapChoose(tester, server: server);
 
-      expect(find.text('Atleta'), findsOneWidget);
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-reason');
+      await tapSwapKey(tester, 'reason-lesao');
+      await tester.enterText(_key('partner-swap-note'), 'Torceu o pé.');
+      await tapSwapKey(tester, 'partner-swap-reason-done');
+      await tapSwapKey(tester, 'partner-swap-other-leaves');
+      expect(find.text('Dizer o motivo'), findsOneWidget);
+      await tapSwapKey(tester, 'partner-swap-send');
+
+      expect(server.sent.single['inviteeUid'], 'carol');
+      expect(server.sent.single['reason'], isNull);
+      expect(server.sent.single['reasonNote'], isNull);
+    });
+
+    testWidgets('na mista, trocar quem sai tira quem não cabe mais', (
+      tester,
+    ) async {
+      await pumpSwapChoose(
+        tester,
+        registration: _reg(uids: const ['bia', 'beto'], genderType: 'mixed'),
+        known: const {'bia', 'beto'},
+      );
+      // No lugar dele só cabe um homem: os recentes são todas mulheres.
+      expect(_key('tray-carol'), findsNothing);
+
+      await tapSwapKey(tester, 'partner-swap-other-leaves');
+      await tapSwapKey(tester, 'tray-carol');
+      expect(_key('partner-swap-send'), findsOneWidget);
+
+      await tapSwapKey(tester, 'partner-swap-other-leaves');
+      expect(_key('partner-swap-send'), findsNothing);
+      expect(find.text('Beto sai'), findsOneWidget);
+    });
+
+    testWidgets('segurar e arrastar até o lugar escolhe a pessoa', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester);
+
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('CD')),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      await finger.moveTo(const Offset(250, 380));
+      await tester.pump();
+      await finger.moveTo(const Offset(250, 300));
+      await tester.pump();
+      await finger.up();
+      await settleSpot(tester);
+
+      expect(find.text('Convidar Carol'), findsOneWidget);
+    });
+
+    testWidgets('com animação, a pessoa voa até o lugar e assenta', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester, isStill: false);
+
+      await tester.tap(_key('tray-carol'));
+      await tester.pump();
+      expect(_key('flight-carol'), findsOneWidget);
+      await settleSpot(tester);
+
+      expect(_key('flight-carol'), findsNothing);
+      expect(find.text('Convidar Carol'), findsOneWidget);
+    });
+
+    testWidgets('desfazer devolve o lugar vazio', (tester) async {
+      await pumpSwapChoose(tester);
+
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-undo');
+
+      expect(_key('partner-swap-send'), findsNothing);
+      expect(find.text('Mari sai'), findsOneWidget);
     });
   });
 
-  group('CTA — habilita com vaga selecionada e revela o passo 2', () {
-    testWidgets('CTA desabilitado sem seleção; some ao escolher a vaga',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(participantUids: const [meuUid, 'ana']),
-        perfis: {meuUid: perfil(meuUid, 'Eu Mesmo'), 'ana': perfil('ana', 'Ana Souza')},
-      );
+  group('busca', () {
+    testWidgets('acha, tira quem já está na inscrição e escolhe', (
+      tester,
+    ) async {
+      final search = FakeSwapSearch([swapProfile('mari'), swapProfile('nina')]);
+      await pumpSwapChoose(tester, search: search);
 
-      final ctaAntes = tester.widget<FilledButton>(find.byType(FilledButton));
-      expect(ctaAntes.onPressed, isNull);
+      await searchSwap(tester, 'nina');
+      expect(search.queries, ['nina']);
+      expect(_key('result-mari'), findsNothing);
+      await tapSwapKey(tester, 'result-nina');
 
-      await tester.tap(find.text('Ana Souza'));
-      await assentar(tester);
-
-      final ctaDepois = tester.widget<FilledButton>(find.byType(FilledButton));
-      expect(ctaDepois.onPressed, isNotNull);
+      expect(find.text('Convidar Nina'), findsOneWidget);
     });
 
-    testWidgets(
-        'toque no CTA navega pro passo 2 com replacedName e motivo escolhido',
-        (tester) async {
-      await abrirWizard(
-        tester,
-        registration: inscricao(participantUids: const [meuUid, 'ana']),
-        perfis: {meuUid: perfil(meuUid, 'Eu Mesmo'), 'ana': perfil('ana', 'Ana Souza')},
-      );
+    testWidgets('quando falha, tentar de novo busca outra vez', (tester) async {
+      final search = FakeSwapSearch([swapProfile('nina')])
+        ..error = StateError('sem rede');
+      await pumpSwapChoose(tester, search: search);
+      await searchSwap(tester, 'nina');
+      expect(_key('result-nina'), findsNothing);
 
-      await tester.tap(find.text('Ana Souza'));
-      await assentar(tester);
+      search.error = null;
+      await tapSwapKey(tester, 'partner-swap-retry-search');
 
-      // Motivo (chip único, opcional).
-      await tester.tap(find.text('Lesão'));
-      await assentar(tester);
-
-      await tester.tap(find.text('Escolher o substituto →'));
-      await assentar(tester);
-
-      expect(find.text('Quem entra no lugar'), findsOneWidget);
-      expect(find.text('Saindo: Ana Souza · Lesão'), findsOneWidget);
+      expect(_key('result-nina'), findsOneWidget);
     });
+  });
 
-    testWidgets('"Voltar" faz pop', (tester) async {
-      final navigatorKey = GlobalKey<NavigatorState>();
-      users = _FakeUsersRepository({meuUid: perfil(meuUid, 'Eu Mesmo')});
-      recentes = _FakeRecentPartnersRepository(const []);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authProvider.overrideWith(
-              (ref) => Stream.value(MockUser(uid: meuUid)),
-            ),
-            myTournamentRegistrationsProvider.overrideWith(
-              (ref) => Stream.value([
-                inscricao(participantUids: const [meuUid, 'ana']),
-              ]),
-            ),
-            usersRepositoryProvider.overrideWithValue(users),
-            recentPartnersRepositoryProvider.overrideWithValue(recentes),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.dark,
-            navigatorKey: navigatorKey,
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const TournamentSubstitutionWizardPage(
-                          tournamentId: tournamentId,
-                          registrationId: registrationId,
-                        ),
-                      ),
-                    ),
-                    child: const Text('abrir'),
-                  ),
-                ),
-              ),
-            ),
-          ),
+  group('envio', () {
+    testWidgets('a recusa do servidor fica na tela, e dá para tentar de novo', (
+      tester,
+    ) async {
+      final server = FakeSwapServer(
+        error: TournamentPartnerInviteException(
+          'Carol já está nesta categoria.',
         ),
       );
-      await assentar(tester);
-      await tester.tap(find.text('abrir'));
-      await assentar(tester);
+      await pumpSwapChoose(tester, server: server);
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-send');
+      expect(find.text('Carol já está nesta categoria.'), findsOneWidget);
 
-      expect(find.text('Quem não vai poder jogar?'), findsOneWidget);
+      server.error = null;
+      await tapSwapKey(tester, 'partner-swap-send-again');
 
-      // `pumpAndSettle` é seguro aqui — nem o wizard nem o "abrir" têm
-      // animação contínua; é só a transição de rota do pop assentar.
+      expect(server.sent, hasLength(2));
+      expect(find.text('rota: convite t1 i2'), findsOneWidget);
+    });
+
+    testWidgets('enquanto envia, nada troca e não dá para sair', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final server = FakeSwapServer(pending: gate);
+      await pumpSwapChoose(tester, server: server);
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-send');
+
+      await tester.tap(find.text('Enviando o convite'), warnIfMissed: false);
+      await tester.tap(_key('tray-dani'), warnIfMissed: false);
+      await _back(tester);
+      expect(find.text('Enviando o convite'), findsOneWidget);
+      expect(server.sent, hasLength(1));
+
+      gate.complete();
+      await settleSpot(tester);
+      expect(find.text('rota: convite t1 i2'), findsOneWidget);
+    });
+  });
+
+  group('voltar', () {
+    testWidgets('fecha o motivo, depois a busca, e só então sai', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester);
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-reason');
+
+      await _back(tester);
+      expect(_key('partner-swap-reason-done'), findsNothing);
+      expect(find.text('Convidar Carol'), findsOneWidget);
+
+      await searchSwap(tester, 'nina');
+      await _back(tester);
+      expect(find.text('Convidar Carol'), findsOneWidget);
+
+      await _back(tester);
+      expect(find.text('rota: origem'), findsOneWidget);
+    });
+  });
+
+  group('equipe', () {
+    testWidgets('primeiro aponta quem sai; quem criou não dá o lugar', (
+      tester,
+    ) async {
+      final server = FakeSwapServer();
+      await pumpSwapChoose(
+        tester,
+        registration: swapTeam(_team),
+        server: server,
+      );
+      expect(find.text('Toque em quem não vai jogar'), findsOneWidget);
+      expect(find.text('Você fica'), findsOneWidget);
+      expect(_key('partner-seat-search'), findsNothing);
+
+      await tester.tap(_key('piece-bia'), warnIfMissed: false);
+      await settleSpot(tester);
+      expect(find.text('Toque em quem não vai jogar'), findsOneWidget);
+
+      await tapSwapKey(tester, 'piece-ju');
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-send');
+      expect(server.sent.single['replacedUid'], 'ju');
+    });
+
+    testWidgets('quem não criou a equipe não troca', (tester) async {
+      await pumpSwapChoose(
+        tester,
+        registration: swapTeam(_team),
+        myUid: 'mari',
+      );
+
+      expect(find.textContaining('quem criou a equipe'), findsOneWidget);
+      expect(find.text('Toque em quem não vai jogar'), findsNothing);
+    });
+  });
+
+  group('de outra tela', () {
+    testWidgets('já chega com quem sai e quem entra', (tester) async {
+      await pumpSwapChoose(
+        tester,
+        start: PartnerSwapStart(
+          leavingUid: 'bia',
+          entering: partnerSwapPerson('dani', swapProfile('dani'), sport: ''),
+        ),
+      );
+
+      expect(find.text('Convidar Dani'), findsOneWidget);
+      expect(find.text('Carol joga'), findsNothing);
+    });
+
+    testWidgets('quem saía e não está mais na inscrição é esquecido', (
+      tester,
+    ) async {
+      await pumpSwapChoose(
+        tester,
+        start: const PartnerSwapStart(leavingUid: 'ju'),
+      );
+
+      expect(find.text('Mari sai'), findsOneWidget);
+    });
+  });
+
+  group('sem troca', () {
+    testWidgets('com as chaves publicadas, manda falar com o organizador', (
+      tester,
+    ) async {
+      await pumpSwapChoose(tester, registration: swapPublished());
+
+      expect(find.text('Falar com o organizador'), findsOneWidget);
+      expect(_key('partner-seat-search'), findsNothing);
+    });
+
+    testWidgets('organizador sem WhatsApp: a tela diz, em vez de calar', (
+      tester,
+    ) async {
+      await pumpSwapChoose(
+        tester,
+        registration: swapPublished(),
+        server: _NoWhatsAppServer(),
+      );
+      await tapSwapKey(tester, 'partner-swap-organizer');
+
+      expect(
+        find.text('O organizador não deixou um WhatsApp.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('as chaves saem com a tela aberta', (tester) async {
+      final feed = StreamController<List<MyTournamentRegistration>>();
+      addTearDown(feed.close);
+      await pumpSwapChoose(tester, registrations: feed.stream);
+      expect(find.text('Mari sai'), findsNothing);
+
+      feed.add([swapRegistration()]);
+      await settleSpot(tester);
+      await tapSwapKey(tester, 'tray-carol');
+      feed.add([swapPublished()]);
+      await settleSpot(tester);
+
+      expect(find.text('Falar com o organizador'), findsOneWidget);
+    });
+
+    testWidgets('inscrição que não existe mais tem volta', (tester) async {
+      await pumpSwapChoose(tester, registrations: Stream.value(const []));
       await tester.tap(find.text('Voltar'));
-      await tester.pumpAndSettle();
+      await settleSpot(tester);
 
-      expect(find.text('Quem não vai poder jogar?'), findsNothing);
-      expect(find.text('abrir'), findsOneWidget);
+      expect(find.text('rota: origem'), findsOneWidget);
+    });
+
+    testWidgets('lugar aberto é convite, e não troca', (tester) async {
+      await pumpSwapChoose(
+        tester,
+        registration: _reg(uids: const ['bia'], partnerPending: true),
+      );
+
+      expect(find.textContaining('lugar aberto'), findsOneWidget);
     });
   });
 
-  group('fluxo completo — passo 1 até o envio do convite', () {
-    testWidgets(
-        'vaga + chip de motivo + nota livre do passo 1 chegam no payload do '
-        'convite enviado no passo 2', (tester) async {
-      // Tela de celular: na janela padrão do teste (800 de largura) o
-      // formulário já vira a coluna de leitura do tablet, fica mais alto e o
-      // campo da nota cai fora da área montada da lista.
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      users = _FakeUsersRepository({
-        meuUid: perfil(meuUid, 'Eu Mesmo'),
-        'ana': perfil('ana', 'Ana Souza'),
-      });
-      recentes = _FakeRecentPartnersRepository(const []);
-      final busca = _FakePartnerSearchServiceFluxo([
-        perfil('carla', 'Carla Nunes'),
-      ]);
-      final convites = _FakeSubstitutionInviteServiceFluxo();
+  testWidgets('sem conseguir ler os nomes, a troca não abre', (tester) async {
+    await pumpSwapChoose(tester, known: const {});
 
-      // `GoRouter` real: o envio bem-sucedido no passo 2 chama
-      // `context.pushReplacementNamed(tournamentSubstitutionStatus)`
-      // (Task 6) — precisa de um `GoRouter` ancestral pra resolver. O
-      // destino é um placeholder: a tela de acompanhamento tem cobertura
-      // própria em `tournament_substitution_status_page_test.dart`.
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) =>
-                const TournamentSubstitutionWizardPage(
-              tournamentId: tournamentId,
-              registrationId: registrationId,
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.tournamentSubstitutionStatus,
-            name: AppRouteNames.tournamentSubstitutionStatus,
-            builder: (context, state) {
-              final tId = state.pathParameters['tournamentId'] ?? '';
-              final invId = state.pathParameters['inviteId'] ?? '';
-              return Scaffold(
-                body: Center(child: Text('STATUS $tId/$invId')),
-              );
-            },
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authProvider.overrideWith(
-              (ref) => Stream.value(
-                MockUser(uid: meuUid, displayName: 'Eu Mesmo'),
-              ),
-            ),
-            myTournamentRegistrationsProvider.overrideWith(
-              (ref) => Stream.value([
-                inscricao(participantUids: const [meuUid, 'ana']),
-              ]),
-            ),
-            usersRepositoryProvider.overrideWithValue(users),
-            recentPartnersRepositoryProvider.overrideWithValue(recentes),
-            partnerSearchServiceProvider.overrideWithValue(busca),
-            tournamentPartnerInviteServiceProvider.overrideWithValue(
-              convites,
-            ),
-          ],
-          child:
-              MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
-        ),
-      );
-      await assentar(tester);
-
-      // Passo 1: escolhe a vaga, o motivo (chip) e escreve a nota livre.
-      await tester.tap(find.text('Ana Souza'));
-      await assentar(tester);
-
-      await tester.tap(find.text('Lesão'));
-      await assentar(tester);
-
-      await tester.enterText(
-        find.byType(TextField),
-        'Torceu o tornozelo no treino.',
-      );
-      await assentar(tester);
-
-      await tester.tap(find.text('Escolher o substituto →'));
-      await assentar(tester);
-
-      expect(find.text('Saindo: Ana Souza · Lesão'), findsOneWidget);
-
-      // Passo 2: busca e convida — o campo de busca precisa de um finder
-      // específico porque o `TextField` da nota do passo 1 continua montado
-      // por baixo (o `Navigator.push` não desmonta a rota anterior).
-      final campoBusca = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.hintText == 'Buscar atleta por nome',
-      );
-      await tester.enterText(campoBusca, 'car');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await assentar(tester);
-
-      await tester.tap(find.text('Convidar'));
-      // Sem animação contínua na tela anterior — seguro pra transição do
-      // `pushReplacementNamed`.
-      await tester.pumpAndSettle();
-
-      expect(convites.chamadas, hasLength(1));
-      final chamada = convites.chamadas.single;
-      expect(chamada.registrationId, registrationId);
-      expect(chamada.replacedUid, 'ana');
-      expect(chamada.replacedName, 'Ana Souza');
-      expect(chamada.inviteeUid, 'carla');
-      expect(chamada.inviteeName, 'Carla Nunes');
-      // O motivo escolhido no chip do passo 1...
-      expect(chamada.reason, 'lesao');
-      // ...e a nota livre digitada no mesmo passo — o alvo desta cobertura:
-      // o texto sobrevive à travessia passo 1 → passo 2 → envio.
-      expect(chamada.reasonNote, 'Torceu o tornozelo no treino.');
-
-      expect(find.text('STATUS $tournamentId/invite-1'), findsOneWidget);
-    });
-
-    // Achado do review v2: o rótulo do rádio da própria vaga é "Você", mas
-    // isso é só copy de tela — o payload que vira convite/push/notificação
-    // do organizador/`substitutionHistory` precisa do nome de verdade, ou
-    // "Você" aparece literal pra quem recebe (ex.: "Entre no lugar de Você").
-    testWidgets(
-        'autossubstituição: replacedName do payload é o nome real, não '
-        '"Você"', (tester) async {
-      users = _FakeUsersRepository({
-        meuUid: perfil(meuUid, 'Eu Mesmo'),
-        'ana': perfil('ana', 'Ana Souza'),
-      });
-      recentes = _FakeRecentPartnersRepository(const []);
-      final busca = _FakePartnerSearchServiceFluxo([
-        perfil('carla', 'Carla Nunes'),
-      ]);
-      final convites = _FakeSubstitutionInviteServiceFluxo();
-
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) =>
-                const TournamentSubstitutionWizardPage(
-              tournamentId: tournamentId,
-              registrationId: registrationId,
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.tournamentSubstitutionStatus,
-            name: AppRouteNames.tournamentSubstitutionStatus,
-            builder: (context, state) {
-              final tId = state.pathParameters['tournamentId'] ?? '';
-              final invId = state.pathParameters['inviteId'] ?? '';
-              return Scaffold(
-                body: Center(child: Text('STATUS $tId/$invId')),
-              );
-            },
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authProvider.overrideWith(
-              (ref) => Stream.value(
-                MockUser(uid: meuUid, displayName: 'Eu Mesmo'),
-              ),
-            ),
-            myTournamentRegistrationsProvider.overrideWith(
-              (ref) => Stream.value([
-                inscricao(participantUids: const [meuUid, 'ana']),
-              ]),
-            ),
-            usersRepositoryProvider.overrideWithValue(users),
-            recentPartnersRepositoryProvider.overrideWithValue(recentes),
-            partnerSearchServiceProvider.overrideWithValue(busca),
-            tournamentPartnerInviteServiceProvider.overrideWithValue(
-              convites,
-            ),
-          ],
-          child:
-              MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
-        ),
-      );
-      await assentar(tester);
-
-      // Passo 1: escolhe a PRÓPRIA vaga ("Você").
-      await tester.tap(find.text('Você'));
-      await assentar(tester);
-
-      await tester.tap(find.text('Escolher o substituto →'));
-      await assentar(tester);
-
-      // O header do passo 2 também mostra o nome real — mais claro pro
-      // convidante do que "Saindo: Você".
-      expect(find.text('Saindo: Eu Mesmo'), findsOneWidget);
-
-      final campoBusca = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.hintText == 'Buscar atleta por nome',
-      );
-      await tester.enterText(campoBusca, 'car');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await assentar(tester);
-
-      await tester.tap(find.text('Convidar'));
-      await tester.pumpAndSettle();
-
-      expect(convites.chamadas, hasLength(1));
-      final chamada = convites.chamadas.single;
-      expect(chamada.replacedUid, meuUid);
-      expect(chamada.replacedName, 'Eu Mesmo');
-      expect(chamada.replacedName, isNot('Você'));
-    });
+    expect(find.text('Tentar de novo'), findsOneWidget);
+    expect(_key('tray-carol'), findsNothing);
   });
-}
 
-/// Dublê de `UsersRepository`: só resolve os perfis passados em memória.
-class _FakeUsersRepository implements UsersRepository {
-  _FakeUsersRepository(this._profiles);
-  final Map<String, AppUserProfile> _profiles;
+  testWidgets('a busca de perfis nasce uma vez só', (tester) async {
+    final count = RosterProviderCount();
+    await pumpSwapChoose(tester, observer: count);
+    await tapSwapKey(tester, 'tray-carol');
 
-  @override
-  Future<Map<String, AppUserProfile>> getUsersByIds(
-    Iterable<String> uids,
-  ) async {
-    final result = <String, AppUserProfile>{};
-    for (final uid in uids) {
-      final profile = _profiles[uid];
-      if (profile != null) result[uid] = profile;
-    }
-    return result;
-  }
+    expect(count.created, 1);
+  });
 
-  @override
-  Future<AppUserProfile?> getUserById(String uid) async => _profiles[uid];
+  for (final (name, size, scale) in [
+    ('tela pequena com fonte grande', const Size(320, 568), 1.3),
+    ('tablet', const Size(820, 1180), 1.0),
+  ]) {
+    testWidgets('cabe em $name', (tester) async {
+      await pumpSwapChoose(
+        tester,
+        size: size,
+        safeArea: const EdgeInsets.only(top: 24),
+        textScale: scale,
+        registration: swapTeam(_team),
+      );
+      await tapSwapKey(tester, 'piece-mari');
+      await tapSwapKey(tester, 'tray-carol');
+      await tapSwapKey(tester, 'partner-swap-reason');
 
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    throw UnimplementedError(
-      'O dublê não implementa ${invocation.memberName}. '
-      'Se a tela passou a usar este método, cubra-o aqui.',
-    );
-  }
-}
-
-/// Dublê de `RecentPartnersRepository`: devolve a lista fixa passada no teste
-/// (o filtro por gênero é responsabilidade do repositório real, coberto em
-/// `partner_search_logic_test.dart`).
-class _FakeRecentPartnersRepository implements RecentPartnersRepository {
-  _FakeRecentPartnersRepository(this._partners);
-  final List<AppUserProfile> _partners;
-
-  @override
-  Future<List<AppUserProfile>> loadRecentPartners({
-    required String currentUserId,
-    required String? categoryGenderType,
-    int maxProfiles = 12,
-  }) async =>
-      _partners;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    throw UnimplementedError(
-      'O dublê não implementa ${invocation.memberName}. '
-      'Se a tela passou a usar este método, cubra-o aqui.',
-    );
-  }
-}
-
-/// Dublê de `PartnerSearchService`: só devolve a lista fixa passada no teste
-/// (usado no fluxo completo passo 1 → passo 2 → convidar; a lógica de busca
-/// em si já é coberta em `tournament_substitution_pick_page_test.dart`).
-class _FakePartnerSearchServiceFluxo implements PartnerSearchService {
-  _FakePartnerSearchServiceFluxo(this._results);
-  final List<AppUserProfile> _results;
-
-  @override
-  Future<List<AppUserProfile>> searchPartners({
-    required String currentUserId,
-    required String? categoryGenderType,
-    required String query,
-    int max = PartnerSearchService.kFetchLimit,
-  }) async =>
-      _results;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    throw UnimplementedError(
-      'O dublê não implementa ${invocation.memberName}. '
-      'Se o teste passou a exercitar este método, cubra-o aqui.',
-    );
-  }
-}
-
-/// Dublê de `TournamentPartnerInviteService`: captura o payload do envio no
-/// fluxo completo passo 1 → passo 2 → convidar — o alvo é confirmar que
-/// `reason`/`reasonNote` escolhidos na UI do passo 1 sobrevivem até aqui.
-class _FakeSubstitutionInviteServiceFluxo
-    implements TournamentPartnerInviteService {
-  final chamadas = <
-      ({
-        String registrationId,
-        String replacedUid,
-        String replacedName,
-        String inviteeUid,
-        String inviteeName,
-        String inviterName,
-        String? reason,
-        String? reasonNote,
-      })>[];
-
-  @override
-  Future<String> sendSubstitutionInvite({
-    required String registrationId,
-    required String replacedUid,
-    required String replacedName,
-    required String inviteeUid,
-    required String inviteeName,
-    required String inviterName,
-    String? reason,
-    String? reasonNote,
-  }) async {
-    chamadas.add((
-      registrationId: registrationId,
-      replacedUid: replacedUid,
-      replacedName: replacedName,
-      inviteeUid: inviteeUid,
-      inviteeName: inviteeName,
-      inviterName: inviterName,
-      reason: reason,
-      reasonNote: reasonNote,
-    ));
-    return 'invite-1';
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    throw UnimplementedError(
-      'O dublê não implementa ${invocation.memberName}. '
-      'Se o teste passou a exercitar este método, cubra-o aqui.',
-    );
+      expect(tester.takeException(), isNull);
+    });
   }
 }

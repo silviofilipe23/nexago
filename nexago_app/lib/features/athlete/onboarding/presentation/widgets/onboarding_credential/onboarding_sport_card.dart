@@ -184,16 +184,7 @@ class OnboardingSportCard extends StatelessWidget {
         scale: isSelected ? 1 : 0,
         duration: _duration(context),
         curve: Curves.easeOutBack,
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.brand,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox.square(
-            dimension: 22,
-            child: Icon(Icons.check_rounded, size: 16, color: AppColors.black),
-          ),
-        ),
+        child: const OnboardingCheck(),
       );
 
   Widget _border(BuildContext context) => IgnorePointer(

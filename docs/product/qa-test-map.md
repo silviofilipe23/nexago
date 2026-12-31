@@ -113,19 +113,21 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 ### Onboarding — Nível (rota `/athlete/onboarding/level`)
 **Pré-condições:** esporte principal já selecionado no passo anterior.
 
-- [ ] **AT-AUTH-45** — Esporte = Vôlei de praia ou Vôlei de quadra → **Esperado:** exibe 5 opções (Iniciante 1, Iniciante 2, Intermediário 1, Intermediário 2, Open).
-- [ ] **AT-AUTH-46** — Esporte = qualquer outro (ex. Tênis) → **Esperado:** exibe 3 opções (Iniciante, Intermediário, Open).
-- [ ] **AT-AUTH-47** — Selecionar um nível e continuar → **Esperado:** avança para o passo "Perfil básico".
+- [ ] **AT-AUTH-45** — Abrir o passo com qualquer esporte → **Esperado:** pergunta "Seu nível no {esporte}?" e a escada com os 7 níveis, em ordem (Iniciante 1, Iniciante 2, Intermediário 1, Intermediário 2, Avançado 1, Avançado 2, Open), cada um com a descrição; "Continuar" desabilitado.
+- [ ] **AT-AUTH-46** — Tocar em um nível → **Esperado:** os degraus até ele acendem, o nível aparece escrito na credencial e o picote dele é furado; "Continuar" habilita. "Voltar" (ou o voltar do sistema) retorna ao passo "Esporte principal" com o esporte escolhido.
+- [ ] **AT-AUTH-47** — Selecionar um nível e continuar → **Esperado:** a credencial desce, mostra foto, nome, esporte e nível, e o passo "Perfil básico" abre.
 
 ### Onboarding — Perfil básico (rota `/athlete/onboarding/profile`)
 **Pré-condições:** esporte e nível já selecionados.
 
-- [ ] **AT-AUTH-48** — Deixar Nome, WhatsApp, Data de nascimento e Gênero vazios e tocar "Concluir cadastro" → **Esperado:** todos os erros aparecem juntos: "Informe seu nome", "WhatsApp inválido", "Data inválida (dd/mm/aaaa)", "Selecione o gênero".
-- [ ] **AT-AUTH-49** — Preencher todos os campos obrigatórios corretamente (sem foto) e concluir → **Esperado:** perfil salvo, `onboardingCompleted = true`, navega para `/discover`.
-- [ ] **AT-AUTH-50** — Adicionar foto, recortar, concluir com falha simulada de upload → **Esperado:** cadastro conclui mesmo assim; snackbar não bloqueante "Cadastro concluído. A foto não foi enviada — você pode adicionar depois no perfil."
+- [ ] **AT-AUTH-48** — Deixar tudo vazio, rolar até o fim e tocar "Concluir cadastro" → **Esperado:** a tela rola até o primeiro campo com problema e todos os erros aparecem juntos: "Escolha uma foto pra concluir", "Informe seu nome", "Informe um WhatsApp válido com DDD", "Data inválida (dd/mm/aaaa)", "Selecione o gênero", "Selecione o estado", "Selecione a cidade".
+- [ ] **AT-AUTH-49** — Preencher todos os campos obrigatórios, com foto, e concluir → **Esperado:** o botão mostra a etapa do envio; perfil salvo, `onboardingCompleted = true`, navega para `/discover` (ou para o link pendente) e a credencial completa sobe por cima da troca de tela.
+- [ ] **AT-AUTH-50** — Adicionar foto, recortar, concluir com falha simulada de upload → **Esperado:** o cadastro não conclui; a mensagem de falha no envio da foto aparece e dá para tentar de novo, sem perder o que foi preenchido.
 - [ ] **AT-AUTH-51** — Data de nascimento com ano implausível (ex. 1850) → **Esperado:** erro "Data inválida (dd/mm/aaaa)".
-- [ ] **AT-AUTH-52** — WhatsApp com menos de 10 dígitos → **Esperado:** erro "WhatsApp inválido".
+- [ ] **AT-AUTH-52** — WhatsApp com menos de 10 dígitos → **Esperado:** erro "Informe um WhatsApp válido com DDD".
 - [ ] **AT-AUTH-53** — Verificar os 3 passos do onboarding → **Esperado:** não existe botão "Pular" em nenhum deles; único caminho é preencher cada passo.
+- [ ] **AT-AUTH-54** — No perfil, digitar nome e apelido e tocar no disco da credencial para escolher a foto → **Esperado:** nome e foto aparecem na credencial na hora; o apelido assume o lugar do primeiro nome.
+- [ ] **AT-AUTH-55** — No perfil, rolar e abrir o teclado em cada campo → **Esperado:** a credencial encolhe para foto e nome, e o campo em uso fica sempre inteiro à vista.
 
 ## 2.2 Hub principal (Início)
 

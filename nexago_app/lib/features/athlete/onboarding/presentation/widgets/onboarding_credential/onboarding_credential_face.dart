@@ -1,15 +1,17 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../../../../../core/brand/nexa_mark.dart';
 import '../../../../../../core/theme/app_colors.dart';
+import '../../../../../auth/domain/credential_motion.dart';
 import '../../../../../auth/domain/credential_pose.dart';
 import '../../../../../auth/domain/credential_progress.dart';
-import '../../../../../auth/presentation/widgets/auth_loading_credential/credential_disc.dart';
 import '../../../../../auth/presentation/widgets/auth_loading_credential/credential_punch_painter.dart';
-import '../../../domain/onboarding_credential_layout.dart';
 import '../../../domain/onboarding_credential_motion.dart';
+import '../../../domain/onboarding_credential_shape.dart';
+import 'onboarding_credential_identity.dart';
 import 'onboarding_credential_text.dart';
 import 'onboarding_credential_tones.dart';
 
@@ -23,44 +25,38 @@ class OnboardingCredentialFace {
   final OnboardingCredentialTones tones;
   final OnboardingCredentialText text;
 
+  late final OnboardingCredentialIdentity _identity =
+      OnboardingCredentialIdentity(
+    text: text,
+    tones: tones,
+    photo: content.photo,
+    isComplete: content.isComplete,
+  );
+
   void dispose() => text.dispose();
 
   static final Rect _bounds = Offset.zero & OnboardingCredentialCard.size;
-  static final RRect _body = RRect.fromRectAndRadius(
-    _bounds,
-    const Radius.circular(28),
-  );
   static const Rect _slot = Rect.fromLTWH(126, 16, 60, 12);
 
   /// A espessura é uma pilha de lâminas: casca, miolo, casca.
   static const int _sheets = 8;
   static const double _sheetGap = 1.9;
 
-  static const double _punchRadius = 15;
-
-  /// O picote é o da credencial da abertura, menor.
-  static const double _punchScale = _punchRadius / CredentialStage.punchRadius;
-
-  /// O meio de cada linha, e do picote dela.
-  static const Map<OnboardingCredentialField, double> _rows = {
-    OnboardingCredentialField.account: 207,
-    OnboardingCredentialField.sport: 250,
-    OnboardingCredentialField.level: 293,
-    OnboardingCredentialField.profile: 336,
-  };
-
   Path? _outline;
-  List<double>? _outlineCuts;
+  List<double>? _outlineKey;
 
   /// [identityOpacity]: nome, disco e "Conta criada" somem quando a peça vira
-  /// faixa.
+  /// faixa. [badge]: o convite para trocar a foto na peça inteira.
   void paint(
     Canvas canvas,
     OnboardingCredentialMotion motion, {
+    required OnboardingCredentialShape shape,
     required double identityOpacity,
+    required double badge,
   }) {
     final tilt = motion.tilt;
-    final outline = _outlineFor(motion);
+    final body = Rect.fromLTWH(0, 0, _bounds.width, shape.height);
+    final outline = _outlineFor(motion, shape);
     _paintEdge(canvas, outline);
     canvas.drawPath(
       outline,
@@ -70,12 +66,12 @@ class OnboardingCredentialFace {
           stops: const [0, 0.42, 1],
           begin: Alignment.topLeft,
           end: const Alignment(0.4, 1),
-        ).createShader(_bounds),
+        ).createShader(body),
     );
     canvas
       ..save()
       ..clipPath(outline);
-    _paintFilm(canvas, tilt.y);
+    _paintFilm(canvas, tilt.y, shape.reveal);
     canvas
       ..drawLine(
         const Offset(28, 1.2),
@@ -85,14 +81,13 @@ class OnboardingCredentialFace {
           ..color = tones.topLight,
       )
       ..drawRRect(
-        RRect.fromRectAndRadius(
-          _slot.translate(0, 1.5),
-          const Radius.circular(6.5),
-        ),
+        _slotAt(shape, dy: 1.5),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = tones.palette.slotLip,
+          ..strokeWidth = 2 * shape.slot
+          ..color = tones.palette.slotLip.withValues(
+            alpha: tones.palette.slotLip.a * shape.slot,
+          ),
       )
       ..restore()
       ..drawPath(
@@ -105,51 +100,91 @@ class OnboardingCredentialFace {
             stops: const [0, 0.35, 1],
             begin: Alignment.topLeft,
             end: Alignment.bottomCenter,
-          ).createShader(_bounds),
-      )
-      ..drawPath(
-        nexaMarkPath(const Rect.fromLTWH(24, 22, 30, 30)),
+          ).createShader(body),
+      );
+    if (shape.mark > 0) {
+      canvas.drawPath(
+        nexaMarkPath(
+          Rect.fromLTWH(
+            24,
+            credentialLerp(22, 13, credentialUnit(shape.reveal)),
+            30 * shape.mark,
+            30 * shape.mark,
+          ),
+        ),
         Paint()..color = AppColors.brand,
       );
-    _paintPunches(canvas, motion);
+    }
+    _paintPunches(canvas, motion, shape);
     // Embaixo do texto: no tema claro a luz por cima apagaria o nome.
     canvas
       ..save()
       ..clipPath(outline);
     _paintLight(canvas, motion);
     canvas.restore();
-    _paintIdentity(canvas, identityOpacity);
-    _paintRows(canvas, motion);
+    _identity
+      ..paintFull(
+        canvas,
+        opacity: identityOpacity,
+        photoIn: motion.photo,
+        badge: badge,
+      )
+      ..paintProfile(
+        canvas,
+        shape,
+        // Só com a peça quase no lugar: antes o nome cruzaria as linhas.
+        opacity: credentialUnit(shape.reveal * 2 - 1),
+        photoIn: motion.photo,
+      );
+    _paintRows(canvas, motion, shape);
   }
+
+  static RRect _slotAt(OnboardingCredentialShape shape, {double dy = 0}) =>
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: _slot.center.translate(0, dy),
+          width: _slot.width * shape.slot,
+          height: _slot.height * shape.slot,
+        ),
+        const Radius.circular(6),
+      );
 
   /// O contorno com a fenda e o que já foi picotado: furo de verdade, vê-se o
   /// fundo por ele.
-  Path _outlineFor(OnboardingCredentialMotion motion) {
-    final cuts = [
+  Path _outlineFor(
+    OnboardingCredentialMotion motion,
+    OnboardingCredentialShape shape,
+  ) {
+    final key = [
+      shape.reveal,
+      shape.tuck,
       for (final field in OnboardingCredentialField.values)
         _cutOf(field, motion),
     ];
     final cached = _outline;
-    final cachedCuts = _outlineCuts;
-    if (cached != null &&
-        cachedCuts != null &&
-        Iterable<int>.generate(cuts.length)
-            .every((i) => cachedCuts[i] == cuts[i])) {
-      return cached;
-    }
-    final holes = Path()
-      ..addRRect(RRect.fromRectAndRadius(_slot, const Radius.circular(6)));
+    if (cached != null && listEquals(_outlineKey, key)) return cached;
+    final holes = Path();
+    if (shape.slot > 0) holes.addRRect(_slotAt(shape));
     for (final field in OnboardingCredentialField.values) {
-      final cut = cuts[field.index];
+      final cut = _cutOf(field, motion);
       if (cut <= 0) continue;
       holes.addOval(
-        Rect.fromCircle(center: _punchOf(field), radius: _punchRadius * cut),
+        Rect.fromCircle(
+          center: shape.punchOf(field),
+          radius: shape.punchRadius * cut,
+        ),
       );
     }
-    _outlineCuts = cuts;
+    _outlineKey = key;
     return _outline = Path.combine(
       PathOperation.difference,
-      Path()..addRRect(_body),
+      Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0, 0, _bounds.width, shape.height),
+            Radius.circular(shape.radius),
+          ),
+        ),
       holes,
     );
   }
@@ -160,12 +195,9 @@ class OnboardingCredentialFace {
     OnboardingCredentialMotion motion,
   ) {
     if (field == OnboardingCredentialField.account) return 1;
-    if (content.valueOf(field) == null) return 0;
+    if (!content.isFilled(field)) return 0;
     return 0.4 + 0.6 * (motion.cut(field) ?? 1);
   }
-
-  static Offset _punchOf(OnboardingCredentialField field) =>
-      Offset(_bounds.right, _rows[field] ?? 0);
 
   void _paintEdge(Canvas canvas, Path outline) {
     for (var sheet = _sheets; sheet > 0; sheet--) {
@@ -184,8 +216,8 @@ class OnboardingCredentialFace {
   }
 
   /// O N vazado de película, que acende conforme a peça vira.
-  void _paintFilm(Canvas canvas, double turn) {
-    const box = Rect.fromLTWH(78, 148, 328, 328);
+  void _paintFilm(Canvas canvas, double turn, double reveal) {
+    final box = Rect.fromLTWH(78, 148 - 128 * reveal, 328, 328);
     final mark = nexaMarkPath(box);
     final slide = (-(turn + 17) * 11 - 60) * box.width / 400;
     Shader shader(List<Color> colors, List<double> stops) => LinearGradient(
@@ -208,17 +240,22 @@ class OnboardingCredentialFace {
       );
   }
 
-  void _paintPunches(Canvas canvas, OnboardingCredentialMotion motion) {
+  void _paintPunches(
+    Canvas canvas,
+    OnboardingCredentialMotion motion,
+    OnboardingCredentialShape shape,
+  ) {
     canvas
       ..save()
       // Os furos ficam na borda: só a metade de dentro é da peça.
       ..clipRect(_bounds);
     for (final field in OnboardingCredentialField.values) {
-      final center = _punchOf(field);
+      final center = shape.punchOf(field);
       canvas
         ..save()
         ..translate(center.dx, center.dy)
-        ..scale(_punchScale);
+        // O picote é o da credencial da abertura, menor.
+        ..scale(shape.punchRadius / CredentialStage.punchRadius);
       void paint(
         CredentialPunch punch, {
         double outline = 0,
@@ -241,12 +278,7 @@ class OnboardingCredentialFace {
       if (cut > 0) {
         paint(CredentialPunch.done, scale: cut);
       } else {
-        final lit = switch (field) {
-          OnboardingCredentialField.sport => motion.lit,
-          // O passo 1 acende só o picote dele.
-          _ when field == content.next => motion.lit - motion.travelUnit,
-          _ => 0.0,
-        };
+        final lit = motion.litOf(field, next: content.next);
         paint(CredentialPunch.pending, outline: 1 - lit);
         paint(
           CredentialPunch.active,
@@ -259,45 +291,62 @@ class OnboardingCredentialFace {
     canvas.restore();
   }
 
-  void _paintIdentity(Canvas canvas, double opacity) {
-    if (opacity <= 0) return;
-    final fades = opacity < 1;
-    if (fades) {
-      canvas.saveLayer(
-        _bounds,
-        Paint()..color = AppColors.black.withValues(alpha: opacity),
-      );
+  void _paintRows(
+    Canvas canvas,
+    OnboardingCredentialMotion motion,
+    OnboardingCredentialShape shape,
+  ) {
+    for (final MapEntry(key: field, value: label) in text.labels.entries) {
+      // No passo 3 a linha do perfil é a própria foto com o nome.
+      final opacity = field == OnboardingCredentialField.profile
+          ? credentialUnit(1 - shape.reveal * 3)
+          : credentialUnit(1 - shape.tuck * shape.reveal * 2.4);
+      if (opacity <= 0) continue;
+      final fades = opacity < 1;
+      if (fades) {
+        canvas.saveLayer(
+          _bounds,
+          Paint()..color = AppColors.black.withValues(alpha: opacity),
+        );
+      }
+      _paintRow(canvas, motion, shape.rowOf(field), field, label);
+      if (fades) canvas.restore();
     }
-    const discSide = 62.0;
-    canvas
-      ..save()
-      ..translate(_bounds.right - 24 - discSide, 40)
-      ..scale(discSide / CredentialStage.discSide);
-    CredentialDiscPainter(palette: tones.palette, ringWidth: 1.1)
-        .paint(canvas, const Size.square(CredentialStage.discSide));
-    canvas.restore();
-    text.name.paint(canvas, Offset(24, 181 - text.name.height));
-    _paintCentered(canvas, text.account, 24, 207);
-    if (fades) canvas.restore();
   }
 
-  void _paintRows(Canvas canvas, OnboardingCredentialMotion motion) {
-    for (final MapEntry(key: field, value: label) in text.labels.entries) {
-      final y = _rows[field] ?? 0;
-      final value = text.values[field];
-      _paintCentered(canvas, label, 24, y - 4);
-      _paintPencil(canvas, field, isFilled: value != null);
-      if (value == null) continue;
+  void _paintRow(
+    Canvas canvas,
+    OnboardingCredentialMotion motion,
+    OnboardingCredentialRow row,
+    OnboardingCredentialField field,
+    TextPainter label,
+  ) {
+    final value = text.values[field];
+    canvas
+      ..save()
+      ..translate(row.label, row.middle)
+      ..scale(row.scale);
+    _paintCentered(canvas, label, 0, -4);
+    canvas
+      ..restore()
+      ..save()
+      ..translate(row.value - 4 * row.scale, row.middle)
+      ..scale(row.scale);
+    _paintPencil(canvas, field, row.scale, isFilled: value != null);
+    if (value != null) {
       final shown =
-          field == OnboardingCredentialField.sport ? motion.written : 1.0;
-      canvas
-        ..save()
-        ..clipRect(
-          Rect.fromLTWH(98, y - 24, 4 + (value.width + 4) * shown, 34),
-        );
-      _paintCentered(canvas, value, 102, y - 6);
-      canvas.restore();
+          motion.cut(field) == null ? 1.0 : motion.writtenOf(field);
+      canvas.clipRect(
+        Rect.fromLTWH(
+          0,
+          -24,
+          4 + (value.width + 4) * shown,
+          34,
+        ),
+      );
+      _paintCentered(canvas, value, 4, -6);
     }
+    canvas.restore();
   }
 
   static void _paintCentered(
@@ -311,7 +360,8 @@ class OnboardingCredentialFace {
   /// A linha a lápis onde o campo vai ser escrito.
   void _paintPencil(
     Canvas canvas,
-    OnboardingCredentialField field, {
+    OnboardingCredentialField field,
+    double scale, {
     required bool isFilled,
   }) {
     final line = _pencil[field];
@@ -320,7 +370,11 @@ class OnboardingCredentialFace {
     final opacity = isFilled ? 0.3 : 0.8;
     canvas
       ..save()
-      ..translate(98, (_rows[field] ?? 0) + 2)
+      // Na peça do passo 3 a linha é mais curta: há menos lugar.
+      ..clipRect(
+        Rect.fromLTWH(-4, -8, credentialLerp(0, 190, scale * 0.95 + 0.05), 24),
+      )
+      ..translate(0, 2)
       ..drawPath(line, _stroke(color.withValues(alpha: opacity), 1.2))
       ..translate(1.5, 0.9)
       ..drawPath(line, _stroke(color.withValues(alpha: opacity * 0.45), 0.7))

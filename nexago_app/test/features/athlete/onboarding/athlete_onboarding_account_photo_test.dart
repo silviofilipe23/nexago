@@ -19,7 +19,8 @@ import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dar
 import 'package:nexago_app/features/athlete/onboarding/data/account_photo_fetcher.dart';
 import 'package:nexago_app/features/athlete/onboarding/data/twin_account_check_service.dart';
 import 'package:nexago_app/features/athlete/onboarding/domain/athlete_onboarding_providers.dart';
-import 'package:nexago_app/features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
 
 /// Cadastro parado no último passo: quem entra com Google já tem foto, mas o
 /// onboarding exigia escolher outra e o atleta desistia no "Escolha uma foto
@@ -307,7 +308,12 @@ void main() {
       final router = GoRouter(
         initialLocation: '/',
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const AthleteOnboardingProfileStep()),
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const AthleteOnboardingOpeningPage(
+              stage: OnboardingOpeningStage.profile,
+            ),
+          ),
           GoRoute(path: '/discover', builder: (_, _) => const Text('DESCOBRIR')),
         ],
       );

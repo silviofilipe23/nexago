@@ -7,6 +7,13 @@ import '../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'edit_profile/edit_profile_field_decorations.dart';
 
+/// Monta a decoração de um dos dois campos no estilo de quem os embute.
+typedef BrLocationDecorationBuilder = InputDecoration Function({
+  required String label,
+  required String hintText,
+  Widget? suffixIcon,
+});
+
 /// UF (dropdown) + cidade (campo com busca em lista IBGE).
 class BrStateCityFields extends ConsumerStatefulWidget {
   const BrStateCityFields({
@@ -20,6 +27,8 @@ class BrStateCityFields extends ConsumerStatefulWidget {
     this.useEditProfileStyle = false,
     this.useOrganizerFormStyle = false,
     this.horizontalLayout = false,
+    this.decorationBuilder,
+    this.textStyle,
   });
 
   final String? selectedState;
@@ -31,6 +40,10 @@ class BrStateCityFields extends ConsumerStatefulWidget {
   final bool useEditProfileStyle;
   final bool useOrganizerFormStyle;
   final bool horizontalLayout;
+
+  /// Vence os estilos prontos.
+  final BrLocationDecorationBuilder? decorationBuilder;
+  final TextStyle? textStyle;
 
   @override
   ConsumerState<BrStateCityFields> createState() => _BrStateCityFieldsState();
@@ -154,14 +167,18 @@ class _BrStateCityFieldsState extends ConsumerState<BrStateCityFields> {
         final uf = widget.selectedState?.trim().toUpperCase();
         final stateItem = data.stateBySigla(uf);
 
+        final decorationBuilder = widget.decorationBuilder;
+
         final stateField = DropdownButtonFormField<String>(
               key: ValueKey<String>('uf_$uf'),
               initialValue: stateItem?.sigla,
               isExpanded: true,
               style: widget.useOrganizerFormStyle
                   ? _organizerFieldTextStyle(context)
-                  : null,
-              decoration: widget.useEditProfileStyle
+                  : widget.textStyle,
+              decoration: decorationBuilder != null
+                  ? decorationBuilder(label: 'Estado', hintText: 'Sua UF')
+                  : widget.useEditProfileStyle
                   ? editProfileInputDecoration(
                       context: context,
                       label: 'ESTADO',
@@ -208,9 +225,16 @@ class _BrStateCityFieldsState extends ConsumerState<BrStateCityFields> {
               readOnly: true,
               style: widget.useOrganizerFormStyle
                   ? _organizerFieldTextStyle(context)
-                  : null,
+                  : widget.textStyle,
               onTap: () => _openCitySearch(data),
-              decoration: widget.useEditProfileStyle
+              decoration: decorationBuilder != null
+                  ? decorationBuilder(
+                      label: 'Cidade',
+                      hintText:
+                          uf == null ? 'Selecione o estado' : 'Buscar cidade',
+                      suffixIcon: const Icon(Icons.search_rounded),
+                    )
+                  : widget.useEditProfileStyle
                   ? editProfileInputDecoration(
                       context: context,
                       label: 'CIDADE',
@@ -285,7 +309,7 @@ class _BrStateCityFieldsState extends ConsumerState<BrStateCityFields> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             stateField,
-            const SizedBox(height: 16),
+            SizedBox(height: decorationBuilder == null ? 16 : 8),
             cityField,
           ],
         );

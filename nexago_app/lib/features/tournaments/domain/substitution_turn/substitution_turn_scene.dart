@@ -10,6 +10,9 @@ enum SubstitutionTurnAction {
   remind,
   message,
   another,
+
+  /// O mesmo convite, que venceu, mandado outra vez.
+  inviteAgain,
   registration,
   tournament,
 
@@ -21,6 +24,7 @@ enum SubstitutionTurnAction {
     remind => 'Enviar lembrete',
     message => 'Chamar por mensagem',
     another => 'Chamar outra pessoa',
+    inviteAgain => 'Convidar de novo',
     registration => 'Ver inscrição',
     tournament => 'Ver o torneio',
     invite => 'Ver convite',
@@ -44,6 +48,8 @@ class SubstitutionTurnProgress {
     this.isCancelling = false,
     this.cancelError,
     this.hasSeenAccept = false,
+    this.isInviting = false,
+    this.inviteError,
   });
 
   final SubstitutionReminderStep reminder;
@@ -60,6 +66,10 @@ class SubstitutionTurnProgress {
 
   /// O aceite chegou com a tela aberta.
   final bool hasSeenAccept;
+
+  /// O convite vencido está sendo mandado de novo.
+  final bool isInviting;
+  final SubstitutionTurnError? inviteError;
 }
 
 enum SubstitutionTurnRowKind { spot, money, alert, departure, organizer }
@@ -96,7 +106,7 @@ class SubstitutionTurnScene {
     SubstitutionTurnProgress progress = const SubstitutionTurnProgress(),
   }) {
     final copy = SubstitutionTurnCopy(
-      stage: SubstitutionTurnStage.of(invite, now),
+      stage: _stageOf(invite, cast, facts, now),
       cast: cast,
       facts: facts,
       invite: invite,
@@ -118,7 +128,7 @@ class SubstitutionTurnScene {
       progress: progress,
       rows: copy.stage.isDone
           ? _doneRows(copy, isFresh: progress.hasSeenAccept)
-          : _rows(copy, viewerUid, progress.error),
+          : _rows(copy, viewerUid, progress),
       primary: primary,
       secondary: secondary,
       nextReminder: nextAt == null
@@ -148,24 +158,56 @@ class SubstitutionTurnScene {
   bool get canAct => stage.isWaiting && cast.canAct;
 
   /// O lugar aberto leva a chamar outra pessoa.
-  bool get isSeatOpen => primary == SubstitutionTurnAction.another;
+  bool get isSeatOpen =>
+      primary == SubstitutionTurnAction.another ||
+      secondary == SubstitutionTurnAction.another;
 
   bool get isAsking => canAct && progress.isAsking;
 
   bool get _isReminding =>
       canAct && progress.reminder != SubstitutionReminderStep.idle;
   bool get isSending =>
+      _isInviting ||
       _isReminding && progress.reminder == SubstitutionReminderStep.sending;
+  bool get _isInviting =>
+      primary == SubstitutionTurnAction.inviteAgain && progress.isInviting;
   bool get isSent =>
       _isReminding && progress.reminder == SubstitutionReminderStep.sent;
 
   String get primaryLabel {
     if (isSending) return 'Enviando';
     if (isSent) return 'Lembrete enviado';
-    if (primary != SubstitutionTurnAction.remind) return primary.label;
-    if (progress.error != null) return 'Tentar de novo';
     final name = cast.incoming.firstName;
-    return name == null ? primary.label : 'Lembrar $name';
+    return switch (primary) {
+      SubstitutionTurnAction.remind when progress.error != null =>
+        'Tentar de novo',
+      SubstitutionTurnAction.remind when name != null => 'Lembrar $name',
+      SubstitutionTurnAction.inviteAgain when name != null =>
+        'Convidar $name de novo',
+      _ => primary.label,
+    };
+  }
+
+  /// Sem a inscrição, ou com quem ia sair já fora dela, o motivo gravado no
+  /// convite não conta o que houve: a tela só diz que ele não vale mais.
+  static SubstitutionTurnStage _stageOf(
+    TournamentPartnerInvite invite,
+    SubstitutionTurnCast cast,
+    SubstitutionTurnFacts facts,
+    DateTime now,
+  ) {
+    final stage = SubstitutionTurnStage.of(invite, now);
+    final isKept =
+        facts.isMine &&
+        (facts.roster.isEmpty ||
+            invite.replacedUid == null ||
+            facts.roster.contains(invite.replacedUid));
+    final isLost =
+        stage.isEnded &&
+        stage != SubstitutionTurnStage.bracket &&
+        cast.canAct &&
+        !isKept;
+    return isLost ? SubstitutionTurnStage.closed : stage;
   }
 
   static DateTime? _latest(DateTime? a, DateTime? b) {
@@ -207,14 +249,23 @@ class SubstitutionTurnScene {
             copy.stage != SubstitutionTurnStage.bracket &&
             !facts.isBracketPublished &&
             !facts.isTournamentCancelled;
-        return canCall
+        if (!canCall) {
+          return (
+            SubstitutionTurnAction.registration,
+            SubstitutionTurnAction.tournament,
+          );
+        }
+        final canRepeat =
+            copy.stage == SubstitutionTurnStage.expired &&
+            (copy.invite.replacedUid ?? '').isNotEmpty;
+        return canRepeat
             ? (
+                SubstitutionTurnAction.inviteAgain,
                 SubstitutionTurnAction.another,
-                SubstitutionTurnAction.registration,
               )
             : (
+                SubstitutionTurnAction.another,
                 SubstitutionTurnAction.registration,
-                SubstitutionTurnAction.tournament,
               );
     }
   }
@@ -222,12 +273,17 @@ class SubstitutionTurnScene {
   static List<SubstitutionTurnRow> _rows(
     SubstitutionTurnCopy copy,
     String viewerUid,
-    SubstitutionTurnError? error,
+    SubstitutionTurnProgress progress,
   ) {
+    final error = switch (copy.stage) {
+      SubstitutionTurnStage.waiting => progress.error,
+      SubstitutionTurnStage.expired => progress.inviteError,
+      _ => null,
+    };
     final money = substitutionMoneyText(copy);
     return [
       SubstitutionTurnRow(SubstitutionTurnRowKind.spot, copy.safety),
-      if (error != null && copy.stage.isWaiting)
+      if (error != null)
         SubstitutionTurnRow(SubstitutionTurnRowKind.alert, (
           title: error.message,
           note: error.note,

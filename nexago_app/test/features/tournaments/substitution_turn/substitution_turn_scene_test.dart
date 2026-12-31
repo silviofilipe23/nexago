@@ -265,13 +265,71 @@ void main() {
   });
 
   group('sem troca', () {
-    test('recusou, venceu e cancelou oferecem chamar outra pessoa', () {
-      for (final status in ['declined', 'expired', 'cancelled', 'stale']) {
+    test('recusou e cancelou oferecem chamar outra pessoa', () {
+      for (final status in ['declined', 'cancelled', 'stale']) {
         final scene = turnScene(invite: turnInvite(status: status));
         expect(scene.primary, SubstitutionTurnAction.another, reason: status);
         expect(scene.secondary, SubstitutionTurnAction.registration);
         expect(scene.isSeatOpen, isTrue);
       }
+    });
+
+    test('venceu: convidar de novo, ou chamar outra pessoa', () {
+      final scene = turnScene(invite: turnInvite(status: 'expired'));
+      expect(scene.primary, SubstitutionTurnAction.inviteAgain);
+      expect(scene.primaryLabel, 'Convidar Mari de novo');
+      expect(scene.secondary, SubstitutionTurnAction.another);
+      expect(scene.isSeatOpen, isTrue);
+    });
+
+    test('sem saber quem sai, o vencido não se repete', () {
+      final scene = turnScene(
+        invite: turnInvite(status: 'expired', replacedUid: null),
+      );
+      expect(scene.primary, SubstitutionTurnAction.another);
+    });
+
+    test('o erro do reenvio só aparece no convite vencido', () {
+      const progress = SubstitutionTurnProgress(
+        inviteError: (message: 'O convite não saiu.', note: 'Tente de novo.'),
+      );
+      SubstitutionTurnScene scene(String status) => turnScene(
+        invite: turnInvite(status: status),
+        progress: progress,
+      );
+      expect(scene('expired').rows.last.isError, isTrue);
+      expect(scene('declined').rows.any((row) => row.isError), isFalse);
+    });
+
+    test('com a inscrição encerrada, não diz que ela continua', () {
+      for (final status in ['declined', 'expired', 'cancelled', 'stale']) {
+        final scene = turnScene(
+          invite: turnInvite(status: status),
+          hasRegistration: false,
+        );
+        expect(scene.stage, SubstitutionTurnStage.closed, reason: status);
+        expect(scene.copy.safety.title, 'Não encontramos a sua inscrição');
+        expect(scene.primary, SubstitutionTurnAction.back);
+      }
+    });
+
+    test('quem ia sair já saiu: não diz que segue na dupla', () {
+      final scene = turnScene(
+        invite: turnInvite(status: 'expired'),
+        registration: turnRegistration(roster: const ['bia', 'ju']),
+      );
+      expect(scene.stage, SubstitutionTurnStage.closed);
+      expect(scene.primary, SubstitutionTurnAction.another);
+      expect(texts(scene).join(' '), isNot(contains('Ana')));
+    });
+
+    test('quem foi chamado não vê a mensagem de inscrição perdida', () {
+      final scene = turnScene(
+        invite: turnInvite(status: 'declined'),
+        hasRegistration: false,
+        viewerUid: 'mari',
+      );
+      expect(scene.stage, SubstitutionTurnStage.declined);
     });
 
     test('sem a inscrição, só voltar', () {

@@ -67,6 +67,8 @@ class SubstitutionTurnCopy {
       'Não foi possível cancelar. Tente de novo.';
   static const String stillValid = 'O convite continua valendo.';
   static const String nothingChanged = 'Nada mudou na troca.';
+  static const String inviteFailed = 'O convite não saiu.';
+  static const String tryAgain = 'Confira a internet e tente de novo.';
   static const String cancelTitle = 'Cancelar a troca?';
 
   String get _unit => cast.unit;
@@ -257,6 +259,12 @@ class SubstitutionTurnCopy {
       return (
         title: '${_capital(_outWord)} segue na $_unit até $_inWord aceitar',
         note: notes.isEmpty ? 'Nada muda antes disso.' : notes.join(' '),
+      );
+    }
+    if (stage == SubstitutionTurnStage.closed && cast.canAct && !facts.isMine) {
+      return (
+        title: 'Não encontramos a sua inscrição',
+        note: 'Ela pode ter sido cancelada.',
       );
     }
     if (stage == SubstitutionTurnStage.closed) {

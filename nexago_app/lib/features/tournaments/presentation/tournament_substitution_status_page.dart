@@ -10,6 +10,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/ui/nexa_share.dart';
 import '../data/my_tournament_registrations_repository.dart';
 import '../data/tournament_partner_invite_service.dart';
+import '../domain/partner_swap/partner_swap_roster.dart';
 import '../domain/registration_spot/registration_spot_providers.dart';
 import '../domain/substitution_turn/substitution_turn_copy.dart';
 import '../domain/substitution_turn/substitution_turn_facts.dart';
@@ -47,6 +48,14 @@ class TournamentSubstitutionStatusPage extends ConsumerStatefulWidget {
 
 class _TournamentSubstitutionStatusPageState
     extends ConsumerState<TournamentSubstitutionStatusPage> {
+  /// Muda quando o convite vencido é mandado de novo.
+  late String _inviteId = widget.inviteId;
+
+  /// O convite vencido, na tela até o novo chegar.
+  TournamentPartnerInvite? _previous;
+  bool _isInviting = false;
+  SubstitutionTurnError? _inviteError;
+
   SubstitutionReminderStep _reminder = SubstitutionReminderStep.idle;
   DateTime? _remindedAt;
   SubstitutionTurnError? _error;
@@ -82,6 +91,34 @@ class _TournamentSubstitutionStatusPageState
       onHide: () => _tick?.cancel(),
       onShow: _redraw,
     );
+  }
+
+  @override
+  void didUpdateWidget(TournamentSubstitutionStatusPage old) {
+    super.didUpdateWidget(old);
+    if (old.inviteId == widget.inviteId) return;
+    _startOver(widget.inviteId);
+    _previous = null;
+    _isInviting = false;
+    _facts = null;
+    _profiles = const {};
+  }
+
+  /// Outro convite: nada do que se fez no anterior vale para ele.
+  void _startOver(String inviteId) {
+    _tick?.cancel();
+    _sent?.cancel();
+    _inviteId = inviteId;
+    _followed = null;
+    _stage = null;
+    _hasSeenAccept = false;
+    _reminder = SubstitutionReminderStep.idle;
+    _remindedAt = null;
+    _error = null;
+    _inviteError = null;
+    _isAsking = false;
+    _isCancelling = false;
+    _cancelError = null;
   }
 
   @override
@@ -135,7 +172,7 @@ class _TournamentSubstitutionStatusPageState
     try {
       await ref
           .read(tournamentPartnerInviteServiceProvider)
-          .resendSubstitutionInvite(widget.inviteId);
+          .resendSubstitutionInvite(_inviteId);
     } on TournamentPartnerInviteException catch (e) {
       // Um "não" do servidor pode ser sobre o próprio convite: só a falha
       // genérica deixa dizer que ele continua valendo.
@@ -162,6 +199,54 @@ class _TournamentSubstitutionStatusPageState
     });
   }
 
+  /// Manda de novo o convite que venceu, com os mesmos dados. A tela segue
+  /// ocupada até o novo chegar.
+  Future<void> _inviteAgain(
+    TournamentPartnerInvite invite,
+    SubstitutionTurnScene scene,
+  ) async {
+    final registrationId = _facts?.registrationId;
+    if (_isInviting || registrationId == null) return;
+    setState(() {
+      _isInviting = true;
+      _inviteError = null;
+    });
+    String? inviteId;
+    SubstitutionTurnError? error;
+    try {
+      inviteId = await ref
+          .read(tournamentPartnerInviteServiceProvider)
+          .sendSubstitutionInvite(
+            registrationId: registrationId,
+            replacedUid: invite.replacedUid ?? '',
+            replacedName: invite.replacedName ?? scene.cast.leaving.name ?? '',
+            inviteeUid: invite.inviteeUid,
+            inviteeName: invite.inviteeName,
+            inviterName: invite.inviterName,
+            reason: invite.reason,
+            reasonNote: invite.reasonNote,
+          );
+    } on TournamentPartnerInviteException catch (e) {
+      error = (message: e.message, note: SubstitutionTurnCopy.nothingChanged);
+    } catch (_) {
+      error = (
+        message: SubstitutionTurnCopy.inviteFailed,
+        note: SubstitutionTurnCopy.tryAgain,
+      );
+    }
+    // A rota já pode mostrar outro convite.
+    if (!mounted || _inviteId != invite.id) return;
+    setState(() {
+      if (inviteId == null) {
+        _isInviting = false;
+        _inviteError = error;
+        return;
+      }
+      _startOver(inviteId);
+      _previous = invite;
+    });
+  }
+
   void _askCancel() => setState(() {
     _isAsking = true;
     _cancelError = null;
@@ -179,7 +264,7 @@ class _TournamentSubstitutionStatusPageState
     try {
       await ref
           .read(tournamentPartnerInviteServiceProvider)
-          .cancelInvite(widget.inviteId);
+          .cancelInvite(_inviteId);
     } on TournamentPartnerInviteException catch (e) {
       error = e.message;
     } catch (_) {
@@ -199,7 +284,7 @@ class _TournamentSubstitutionStatusPageState
       substitutionInviteShareMessage(
         inviteeName: inviteeName,
         tournamentName: _facts?.tournamentName ?? 'Torneio',
-        inviteUrl: tournamentPartnerInviteUrl(widget.inviteId),
+        inviteUrl: tournamentPartnerInviteUrl(_inviteId),
       ),
     ),
   );
@@ -229,7 +314,7 @@ class _TournamentSubstitutionStatusPageState
     );
   }
 
-  void _replaceWith(String route) {
+  void _replaceWith(String route, {Object? extra}) {
     final registrationId = _facts?.registrationId;
     if (registrationId == null) return;
     context.pushReplacementNamed(
@@ -238,6 +323,16 @@ class _TournamentSubstitutionStatusPageState
         'tournamentId': widget.tournamentId,
         'registrationId': registrationId,
       },
+      extra: extra,
+    );
+  }
+
+  /// Volta à escolha, com quem sai já apontado.
+  void _chooseAgain(TournamentPartnerInvite invite) {
+    if (_isInviting) return;
+    _replaceWith(
+      AppRouteNames.tournamentSubstitutionWizard,
+      extra: PartnerSwapStart(leavingUid: invite.replacedUid),
     );
   }
 
@@ -254,23 +349,27 @@ class _TournamentSubstitutionStatusPageState
     );
   }
 
-  void _run(SubstitutionTurnAction action, SubstitutionTurnScene scene) =>
-      switch (action) {
-        SubstitutionTurnAction.remind => unawaited(_remind()),
-        SubstitutionTurnAction.message => _share(scene.cast.incoming.name),
-        SubstitutionTurnAction.another => _replaceWith(
-          AppRouteNames.tournamentSubstitutionWizard,
-        ),
-        SubstitutionTurnAction.registration => _replaceWith(
-          AppRouteNames.tournamentRegistrationDetail,
-        ),
-        SubstitutionTurnAction.tournament => _openTournament(),
-        SubstitutionTurnAction.invite => context.pushNamed(
-          AppRouteNames.tournamentPartnerInvite,
-          pathParameters: {'inviteId': widget.inviteId},
-        ),
-        SubstitutionTurnAction.back => _leave(),
-      };
+  void _run(
+    SubstitutionTurnAction action,
+    SubstitutionTurnScene scene,
+    TournamentPartnerInvite invite,
+  ) => switch (action) {
+    SubstitutionTurnAction.remind => unawaited(_remind()),
+    SubstitutionTurnAction.message => _share(scene.cast.incoming.name),
+    SubstitutionTurnAction.another => _chooseAgain(invite),
+    SubstitutionTurnAction.inviteAgain => unawaited(
+      _inviteAgain(invite, scene),
+    ),
+    SubstitutionTurnAction.registration => _replaceWith(
+      AppRouteNames.tournamentRegistrationDetail,
+    ),
+    SubstitutionTurnAction.tournament => _openTournament(),
+    SubstitutionTurnAction.invite => context.pushNamed(
+      AppRouteNames.tournamentPartnerInvite,
+      pathParameters: {'inviteId': _inviteId},
+    ),
+    SubstitutionTurnAction.back => _leave(),
+  };
 
   // ── tela ─────────────────────────────────────────────────────────────────
 
@@ -278,12 +377,19 @@ class _TournamentSubstitutionStatusPageState
 
   @override
   Widget build(BuildContext context) {
-    final inviteAsync = ref.watch(
-      tournamentPartnerInviteProvider(widget.inviteId),
-    );
+    final inviteAsync = ref.watch(tournamentPartnerInviteProvider(_inviteId));
     // Um tropeço da rede não tira da tela o convite que já chegou.
-    if (inviteAsync.valueOrNull case final invite?) return _buildInvite(invite);
-    if (inviteAsync.isLoading) return _loading();
+    if (inviteAsync.valueOrNull case final invite?) {
+      if (_previous != null) {
+        _previous = null;
+        _isInviting = false;
+      }
+      return _buildInvite(invite);
+    }
+    if (inviteAsync.isLoading) {
+      final previous = _previous;
+      return previous == null ? _loading() : _buildInvite(previous);
+    }
     if (inviteAsync.hasError) {
       return PartnerInviteMessage(
         header: _header,
@@ -291,7 +397,7 @@ class _TournamentSubstitutionStatusPageState
         onBack: _leave,
         actionLabel: 'Tentar de novo',
         onAction: () =>
-            ref.invalidate(tournamentPartnerInviteProvider(widget.inviteId)),
+            ref.invalidate(tournamentPartnerInviteProvider(_inviteId)),
       );
     }
     return PartnerInviteMessage(
@@ -352,6 +458,8 @@ class _TournamentSubstitutionStatusPageState
         isCancelling: _isCancelling,
         cancelError: _cancelError,
         hasSeenAccept: _hasSeenAccept,
+        isInviting: _isInviting,
+        inviteError: _inviteError,
       ),
     );
     return _buildScene(scene, invite);
@@ -396,7 +504,7 @@ class _TournamentSubstitutionStatusPageState
         onBack: _leave,
         onTournament: _openTournament,
         onProfile: _openProfile,
-        onAction: (action) => _run(action, scene),
+        onAction: (action) => _run(action, scene, invite),
         onPay: () => _pay(invite),
         onAskCancel: _askCancel,
         onKeep: _keep,

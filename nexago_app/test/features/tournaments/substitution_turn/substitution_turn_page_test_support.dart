@@ -15,6 +15,7 @@ import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/data/my_tournament_registrations_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
+import 'package:nexago_app/features/tournaments/domain/partner_swap/partner_swap_roster.dart';
 import 'package:nexago_app/features/tournaments/domain/registration_spot/registration_spot_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
@@ -45,16 +46,23 @@ const turnLeaving = Key('turn-leaving');
 
 /// O servidor da troca: guarda o que recebeu e responde quando mandado.
 class FakeTurnServer implements TournamentPartnerInviteService {
-  FakeTurnServer({this.remindError, this.cancelError, this.pending});
+  FakeTurnServer({
+    this.remindError,
+    this.cancelError,
+    this.sendError,
+    this.pending,
+  });
 
   Object? remindError;
   Object? cancelError;
+  Object? sendError;
 
   /// Com ele, a resposta fica no ar até completar.
   Completer<void>? pending;
 
   final reminded = <String>[];
   final cancelled = <String>[];
+  final sent = <Map<String, String?>>[];
 
   @override
   Future<void> resendSubstitutionInvite(String inviteId) async {
@@ -71,6 +79,32 @@ class FakeTurnServer implements TournamentPartnerInviteService {
   }
 
   @override
+  Future<String> sendSubstitutionInvite({
+    required String registrationId,
+    required String replacedUid,
+    required String replacedName,
+    required String inviteeUid,
+    required String inviteeName,
+    required String inviterName,
+    String? reason,
+    String? reasonNote,
+  }) async {
+    sent.add({
+      'registrationId': registrationId,
+      'replacedUid': replacedUid,
+      'replacedName': replacedName,
+      'inviteeUid': inviteeUid,
+      'inviteeName': inviteeName,
+      'inviterName': inviterName,
+      'reason': reason,
+      'reasonNote': reasonNote,
+    });
+    await pending?.future;
+    if (sendError case final error?) throw error;
+    return 'i2';
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
 }
@@ -80,6 +114,7 @@ class TurnHarness {
   TurnHarness({
     required this.router,
     required this.invites,
+    required this.nextInvites,
     required this.registrations,
     required this.server,
     required this.now,
@@ -87,6 +122,9 @@ class TurnHarness {
 
   final GoRouter router;
   final StreamController<TournamentPartnerInvite?> invites;
+
+  /// O convite mandado de novo.
+  final StreamController<TournamentPartnerInvite?> nextInvites;
   final StreamController<List<MyTournamentRegistration>> registrations;
   final FakeTurnServer server;
   DateTime now;
@@ -135,11 +173,13 @@ Future<TurnHarness> pumpTurn(
   final harness = TurnHarness(
     router: router,
     invites: StreamController.broadcast(),
+    nextInvites: StreamController.broadcast(),
     registrations: StreamController.broadcast(),
     server: server ?? FakeTurnServer(),
     now: now ?? turnNow,
   );
   addTearDown(harness.invites.close);
+  addTearDown(harness.nextInvites.close);
   addTearDown(harness.registrations.close);
   final messenger = tester.binding.defaultBinaryMessenger
     ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -176,6 +216,9 @@ Future<TurnHarness> pumpTurn(
         tournamentPartnerInviteProvider(
           'i1',
         ).overrideWith((ref) => inviteStream()),
+        tournamentPartnerInviteProvider(
+          'i2',
+        ).overrideWith((ref) => harness.nextInvites.stream),
         myTournamentRegistrationsProvider.overrideWith(
           (ref) => registrationStream(),
         ),
@@ -270,10 +313,15 @@ GoRouter _router() {
           inviteId: 'i1',
         ),
       ),
-      stub(
-        '/t/:tournamentId/troca/:registrationId',
-        AppRouteNames.tournamentSubstitutionWizard,
-        'escolha',
+      GoRoute(
+        path: '/t/:tournamentId/troca/:registrationId',
+        name: AppRouteNames.tournamentSubstitutionWizard,
+        builder: (_, state) => Scaffold(
+          body: Text(
+            'rota: escolha ${state.pathParameters} '
+            'sai ${(state.extra as PartnerSwapStart?)?.leavingUid}',
+          ),
+        ),
       ),
       stub(
         '/t/:tournamentId/inscricao/:registrationId',

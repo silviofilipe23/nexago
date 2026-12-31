@@ -197,7 +197,7 @@ class PartnerInviteTable extends StatelessWidget {
       tween: ColorTween(end: color),
       duration: SpotLook.motion(context, PartnerInviteLook.move),
       builder: (_, glow, _) => CustomPaint(
-        painter: _TablePainter(
+        painter: PartnerInviteTablePainter(
           palette: palette,
           glow: glow ?? color,
           center: Offset(
@@ -211,8 +211,9 @@ class PartnerInviteTable extends StatelessWidget {
   }
 }
 
-class _TablePainter extends CustomPainter {
-  const _TablePainter({
+/// O tampo com uma luz só, para as telas que põem as peças em cima dele.
+class PartnerInviteTablePainter extends CustomPainter {
+  const PartnerInviteTablePainter({
     required this.palette,
     required this.glow,
     required this.center,
@@ -288,7 +289,7 @@ class _TablePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TablePainter old) =>
+  bool shouldRepaint(PartnerInviteTablePainter old) =>
       old.palette.isDark != palette.isDark ||
       old.glow != glow ||
       old.center != center ||

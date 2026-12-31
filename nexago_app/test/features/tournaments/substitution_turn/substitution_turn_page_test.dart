@@ -385,6 +385,79 @@ void main() {
     });
   });
 
+  group('venceu', () {
+    testWidgets('convida de novo com os mesmos dados e segue o convite novo', (
+      tester,
+    ) async {
+      final server = FakeTurnServer(pending: Completer());
+      final screen = await pumpTurn(
+        tester,
+        server: server,
+        invite: turnInvite(status: 'expired'),
+      );
+      await tester.tap(find.text('Convidar Mari de novo'));
+      await settleSpot(tester);
+      await tester.tap(find.byKey(turnPrimary));
+      await tester.tap(find.byKey(turnSecondary));
+      await settleSpot(tester);
+      expect(find.text('Enviando'), findsOneWidget);
+      expect(server.sent, [
+        {
+          'registrationId': 'reg',
+          'replacedUid': 'ana',
+          'replacedName': 'Ana Souza',
+          'inviteeUid': 'mari',
+          'inviteeName': 'Mari Costa',
+          'inviterName': 'Bia Martins',
+          'reason': 'lesao',
+          'reasonNote': null,
+        },
+      ]);
+
+      server.pending!.complete();
+      server.pending = null;
+      await settleSpot(tester);
+      // O novo ainda não chegou: o vencido fica, ocupado.
+      expect(find.text('Enviando'), findsOneWidget);
+      expect(find.text('venceu'), findsOneWidget);
+
+      screen.nextInvites.add(turnInvite(hasSeen: false));
+      await settleSpot(tester);
+      expect(find.text('venceu'), findsNothing);
+      expect(find.text('30 horas'), findsOneWidget);
+
+      await tapTurn(tester, turnPrimary);
+      expect(server.reminded, ['i2']);
+      await tester.pump(const Duration(seconds: 2));
+      await tapTurn(tester, turnAskCancel);
+      await tapTurn(tester, turnCancel);
+      expect(server.cancelled, ['i2']);
+    });
+
+    testWidgets('o erro fica na tela e dá para tentar de novo', (tester) async {
+      final server = FakeTurnServer(sendError: StateError('socket 42'));
+      await pumpTurn(
+        tester,
+        server: server,
+        invite: turnInvite(status: 'expired'),
+      );
+      await tapTurn(tester, turnPrimary);
+      expect(find.text('O convite não saiu.'), findsOneWidget);
+
+      server.sendError = TournamentPartnerInviteException('Já inscrito.');
+      await tapTurn(tester, turnPrimary);
+      expect(find.text('Já inscrito.'), findsOneWidget);
+      expect(find.text('O convite não saiu.'), findsNothing);
+      expect(server.sent, hasLength(2));
+    });
+
+    testWidgets('dá para chamar outra pessoa', (tester) async {
+      await pumpTurn(tester, invite: turnInvite(status: 'expired'));
+      await tapTurn(tester, turnSecondary);
+      expect(find.textContaining('rota: escolha'), findsOneWidget);
+    });
+  });
+
   group('caminhos', () {
     testWidgets('aceita, "Ver inscrição" abre a do convite', (tester) async {
       await pumpTurn(
@@ -406,7 +479,9 @@ void main() {
         await pumpTurn(tester, invite: turnInvite(status: 'declined'));
         await tapTurn(tester, key);
         expect(
-          find.text('rota: escolha {tournamentId: t1, registrationId: reg}'),
+          find.text(
+            'rota: escolha {tournamentId: t1, registrationId: reg} sai ana',
+          ),
           findsOneWidget,
         );
       });

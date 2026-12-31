@@ -121,6 +121,35 @@ void main() {
       expect(exit.scale, inInclusiveRange(0.9, 1));
     });
 
+    test('nas boas-vindas a peça chega vazia e só então dá lugar à de lá', () {
+      const card = Rect.fromLTWH(39, 200, 312, 376);
+      const tilt = (x: 5.0, y: -17.0, z: -1.4);
+      final total = CredentialExitPose.totalMs(
+        still: false,
+        toHome: false,
+        toWelcome: true,
+      );
+      CredentialPose at(double now) => CredentialPose.at(
+            leaving,
+            now,
+            welcome: const CredentialWelcomeTarget(card: card, tilt: tilt),
+          );
+      for (var now = 1540.0; now <= 1540 + total; now += 10) {
+        final pose = at(now);
+        // Dois nomes ao mesmo tempo seriam duas credenciais.
+        if (pose.exit.card < 1) {
+          expect([pose.name.opacity, pose.disc.opacity], [0, 0]);
+        }
+      }
+      final landed = at(1540 + total);
+      expect(landed.exit.card, 0);
+      expect(landed.tilt.y, closeTo(tilt.y, 1));
+      expect(
+        CredentialStage.card.width * landed.exit.scale,
+        closeTo(card.width, 2),
+      );
+    });
+
     test('com "reduzir movimento" sobra um fade curto, sem encolher', () {
       final exit = CredentialPose.at(leaving, 1540 + 80, still: true).exit;
       expect(exit.card, closeTo(0.5, 0.01));

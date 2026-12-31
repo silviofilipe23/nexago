@@ -150,9 +150,9 @@ import '../../features/arena/presentation/products/arena_stock_alerts_page.dart'
 import '../../features/arena/domain/arena_slot_detail_args.dart';
 import '../../features/arenas/presentation/arena_booking_navigation.dart' show selectAthleteShellAgendaTab;
 import '../../features/athlete_training/presentation/athlete_training_routes.dart';
-import '../../features/athlete/onboarding/presentation/athlete_onboarding_welcome_page.dart';
+import '../../features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import '../../features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
 import '../../features/athlete/onboarding/presentation/steps/athlete_onboarding_level_step.dart';
-import '../../features/athlete/onboarding/presentation/steps/athlete_onboarding_primary_sport_step.dart';
 import '../../features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
 import '../../features/athlete/presentation/lesson_payment/lesson_payment_confirmed_page.dart';
 import '../../features/athlete/presentation/lesson_payment/lesson_payment_receipt_page.dart';
@@ -2334,13 +2334,17 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'welcome',
             name: AppRouteNames.athleteOnboardingWelcome,
-            builder: (context, state) => const AthleteOnboardingWelcomePage(),
+            pageBuilder: (context, state) => AthleteOnboardingOpeningPage.page(
+              OnboardingOpeningStage.welcome,
+            ),
           ),
           GoRoute(
             path: 'primary-sport',
             name: AppRouteNames.athleteOnboardingPrimarySport,
-            builder: (context, state) =>
-                const AthleteOnboardingPrimarySportStep(),
+            // Mesma página das boas-vindas: a credencial anda entre as duas.
+            pageBuilder: (context, state) => AthleteOnboardingOpeningPage.page(
+              OnboardingOpeningStage.primarySport,
+            ),
           ),
           GoRoute(
             path: 'level',

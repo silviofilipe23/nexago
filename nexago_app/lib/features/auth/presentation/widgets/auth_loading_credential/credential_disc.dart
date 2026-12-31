@@ -34,7 +34,7 @@ class CredentialDisc extends StatelessWidget {
     return SizedBox.square(
       dimension: CredentialStage.discSide,
       child: CustomPaint(
-        painter: _DiscPainter(palette: palette, ringWidth: pose.ringWidth),
+        painter: CredentialDiscPainter(palette: palette, ringWidth: pose.ringWidth),
         child: initials == null || pose.filled <= 0
             ? null
             : Center(
@@ -98,8 +98,12 @@ class CredentialDisc extends StatelessWidget {
   }
 }
 
-class _DiscPainter extends CustomPainter {
-  const _DiscPainter({required this.palette, required this.ringWidth});
+/// O rebaixo com o vulto e o anel, num quadro de [CredentialStage.discSide].
+class CredentialDiscPainter extends CustomPainter {
+  const CredentialDiscPainter({
+    required this.palette,
+    required this.ringWidth,
+  });
 
   final CredentialPalette palette;
   final double ringWidth;
@@ -158,6 +162,6 @@ class _DiscPainter extends CustomPainter {
     ..addOval(Rect.fromCircle(center: const Offset(45, 48), radius: 45));
 
   @override
-  bool shouldRepaint(_DiscPainter old) =>
+  bool shouldRepaint(CredentialDiscPainter old) =>
       old.palette != palette || old.ringWidth != ringWidth;
 }

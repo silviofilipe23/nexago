@@ -18,6 +18,8 @@ import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/core/ui/toast/app_toast_host.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
 import 'package:nexago_app/features/auth/domain/post_login_bootstrap.dart';
 import 'package:nexago_app/features/auth/presentation/auth_loading_page.dart';
 
@@ -136,6 +138,9 @@ Future<LoadingHarness> pumpLoadingPage(
   FakeViewPadding safeArea = const FakeViewPadding(top: 47, bottom: 34),
   double textScale = 1,
   Widget home = const Scaffold(body: Text('home')),
+
+  /// As boas-vindas de verdade no lugar da página de mentira.
+  bool realWelcome = false,
   List<Override> overrides = const [],
   Widget Function(Widget app)? wrap,
 }) async {
@@ -195,7 +200,15 @@ Future<LoadingHarness> pumpLoadingPage(
         builder: (_, _) => const AuthLoadingPage(),
       ),
       GoRoute(path: AppRoutes.discover, builder: (_, _) => home),
-      page(AppRoutes.athleteOnboardingWelcome, 'cadastro'),
+      if (realWelcome)
+        GoRoute(
+          path: AppRoutes.athleteOnboardingWelcome,
+          pageBuilder: (_, _) => AthleteOnboardingOpeningPage.page(
+            OnboardingOpeningStage.welcome,
+          ),
+        )
+      else
+        page(AppRoutes.athleteOnboardingWelcome, 'cadastro'),
       page(AppRoutes.login, 'login'),
       page(AppRoutes.organizerHome, 'organizador'),
     ],

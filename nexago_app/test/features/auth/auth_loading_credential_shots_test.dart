@@ -260,6 +260,22 @@ void main() {
     );
   });
 
+  for (final mode in [ThemeMode.dark, ThemeMode.light]) {
+    shots('entrega nas boas-vindas ${mode.name}', {
+      for (final at in [1530, 1620, 1700, 1780, 1840, 1900, 2100, 2400, 3400])
+        at: 'boas-vindas-${mode.name}-$at',
+    }, (tester) async {
+      await pumpLoadingPage(
+        tester,
+        mode: mode,
+        safeArea: const FakeViewPadding(top: 59, bottom: 34),
+        profile: null,
+        realWelcome: true,
+        destination: () async => AppRoutes.athleteOnboardingWelcome,
+      );
+    });
+  }
+
   shots('portão de biometria', const {
     500: 'portao',
   }, (tester) async {

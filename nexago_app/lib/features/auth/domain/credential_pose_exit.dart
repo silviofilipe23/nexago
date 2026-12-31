@@ -23,6 +23,38 @@ class CredentialHomeTarget {
   final Rect card;
 }
 
+/// Onde a credencial das boas-vindas espera, em coordenadas do palco: a da
+/// abertura vai até lá e uma vira a outra.
+@immutable
+class CredentialWelcomeTarget {
+  const CredentialWelcomeTarget({required this.card, required this.tilt});
+
+  final Rect card;
+  final ({double x, double y, double z}) tilt;
+
+  double get _scale => card.width / CredentialStage.card.width;
+
+  /// Deslocamento que, depois da escala em volta do meio do palco, encosta o
+  /// topo de uma no topo da outra.
+  Offset get _shift {
+    const center = CredentialStage.center;
+    return Offset(
+      card.center.dx - center.dx,
+      card.top - center.dy - (CredentialStage.card.top - center.dy) * _scale,
+    );
+  }
+
+  ({double x, double y, double z}) _tiltFrom(
+    ({double x, double y, double z}) from,
+    double k,
+  ) =>
+      (
+        x: credentialLerp(from.x, tilt.x, k),
+        y: credentialLerp(from.y, tilt.y, k),
+        z: credentialLerp(from.z, tilt.z, k),
+      );
+}
+
 /// A saída da peça para o destino.
 @immutable
 class CredentialExitPose {
@@ -36,6 +68,7 @@ class CredentialExitPose {
     required this.cover,
     required this.landing,
     required this.scale,
+    this.shift = Offset.zero,
   });
 
   factory CredentialExitPose._at(
@@ -43,10 +76,23 @@ class CredentialExitPose {
     double? leavesAt, {
     required bool still,
     required bool toHome,
+    CredentialWelcomeTarget? welcome,
   }) {
     if (leavesAt == null || now < leavesAt) return _resting;
     // Com "reduzir movimento" sobra só um fade curto.
     if (still) return _fade(1 - credentialRamp(now, leavesAt, _stillMs));
+    if (welcome != null) {
+      final travel =
+          math.min(1.0, credentialSpring(now, leavesAt, _meetMs));
+      return _fade(
+        1 - credentialRamp(now, leavesAt + _meetFadeAfterMs, _meetFadeMs),
+        travel: travel,
+        scale: credentialLerp(1, welcome._scale, travel),
+        shift: welcome._shift * travel,
+        // Vazia antes da troca: cruzar as duas cheias mostraria dois nomes.
+        inside: 1 - credentialRamp(now, leavesAt + 40, _meetFadeAfterMs - 40),
+      );
+    }
     if (!toHome) {
       return _fade(
         1 - credentialRamp(now, leavesAt, _fadeMs),
@@ -71,17 +117,24 @@ class CredentialExitPose {
     );
   }
 
-  static CredentialExitPose _fade(double opacity, {double travel = 0}) =>
+  static CredentialExitPose _fade(
+    double opacity, {
+    double travel = 0,
+    double? scale,
+    Offset shift = Offset.zero,
+    double? inside,
+  }) =>
       CredentialExitPose._(
         travel: travel,
         backdrop: opacity,
         card: opacity,
-        details: opacity,
-        path: opacity,
+        details: inside ?? opacity,
+        path: inside ?? opacity,
         edge: opacity,
         cover: opacity,
         landing: opacity,
-        scale: credentialLerp(1, _fadeScale, travel),
+        scale: scale ?? credentialLerp(1, _fadeScale, travel),
+        shift: shift,
       );
 
   static const double _travelMs = 400;
@@ -92,6 +145,11 @@ class CredentialExitPose {
   static const double _fadeMs = 280;
   static const double _stillMs = 160;
   static const double _fadeScale = 0.94;
+
+  /// Até a credencial das boas-vindas: primeiro chega, depois vira a outra.
+  static const double _meetMs = 380;
+  static const double _meetFadeAfterMs = 200;
+  static const double _meetFadeMs = 160;
 
   static const CredentialExitPose _resting = CredentialExitPose._(
     travel: 0,
@@ -106,8 +164,13 @@ class CredentialExitPose {
   );
 
   /// Quanto a saída inteira leva (ms).
-  static double totalMs({required bool still, required bool toHome}) {
+  static double totalMs({
+    required bool still,
+    required bool toHome,
+    bool toWelcome = false,
+  }) {
     if (still) return _stillMs;
+    if (toWelcome) return _meetFadeAfterMs + _meetFadeMs;
     return toHome ? _landsAfterMs + 2 * _swapMs : _fadeMs;
   }
 
@@ -130,7 +193,10 @@ class CredentialExitPose {
 
   /// Disco e nome já pousados cedem o lugar aos de verdade.
   final double landing;
+
+  /// Da peça inteira, em volta do meio do palco.
   final double scale;
+  final Offset shift;
 }
 
 /// O nome: na Início vira a saudação.

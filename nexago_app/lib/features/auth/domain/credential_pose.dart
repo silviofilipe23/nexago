@@ -84,6 +84,7 @@ class CredentialPose {
     double systemMarkSide = CredentialStage.systemMarkSide,
     Offset lift = const Offset(0, -58),
     CredentialHomeTarget? home,
+    CredentialWelcomeTarget? welcome,
   }) {
     // Na falha tudo para onde estava.
     final t = math.min(now, progress.failedAt ?? double.infinity);
@@ -98,6 +99,7 @@ class CredentialPose {
       progress.leavesAt,
       still: still,
       toHome: home != null,
+      welcome: welcome,
     );
     final e = exit.travel;
 
@@ -114,7 +116,7 @@ class CredentialPose {
     final resuming =
         progress.resumedAt == null ? 0.0 : 1 - spring(progress.resumedAt, 340);
     final raised = math.max(slow, math.max(failed, resuming));
-    final shift = lift * raised * (home == null ? 1 : 1 - e);
+    final shift = lift * raised * (home == null && welcome == null ? 1 : 1 - e);
 
     const rest = CredentialStage.card;
     final systemMark = Rect.fromCenter(
@@ -140,7 +142,12 @@ class CredentialPose {
       surface: ramp(opening(20), 90),
       content: content * exit.details,
       edge: ramp(opening(60), 80) * exit.edge,
-      tilt: _tilt(progress, t, open: open * (1 - e), still: still),
+      tilt: welcome == null || still
+          ? _tilt(progress, t, open: open * (1 - e), still: still)
+          : welcome._tiltFrom(
+              _tilt(progress, t, open: open, still: still),
+              e,
+            ),
       push: still ? 0 : _push(progress, t),
       mark: mark,
       markOpacity: exit.path,

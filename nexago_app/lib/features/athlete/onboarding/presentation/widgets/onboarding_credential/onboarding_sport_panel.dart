@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../../core/theme/app_typography.dart';
+import '../../../domain/athlete_onboarding_draft.dart';
 import '../../../domain/athlete_onboarding_options.dart';
+import '../../../domain/onboarding_credential_motion.dart';
 import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_tones.dart';
 import 'onboarding_opening_controls.dart';
 import 'onboarding_sport_card.dart';
+import 'onboarding_step_actions.dart';
+import 'onboarding_step_header.dart';
 
 /// O passo 1, embaixo da faixa em que a credencial virou.
 class OnboardingSportPanel extends StatelessWidget {
@@ -28,11 +31,10 @@ class OnboardingSportPanel extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onContinue;
 
-  static const double _side = 16;
+  static const double _side = OnboardingStepActions.side;
   static const double _gap = 8;
   static const double _actionsGap = 17;
   static const double _gridGap = 16;
-  static const double _headerHeight = 71;
   static const int _rows = 5;
   static const double _smallestCard = 60;
   static const double _largestCard = 104;
@@ -49,28 +51,11 @@ class OnboardingSportPanel extends StatelessWidget {
           const SizedBox(height: _actionsGap),
           _enters(
             _actionsAfterMs,
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _side),
-              child: Row(
-                children: [
-                  OnboardingIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    label: 'Voltar',
-                    onPressed: onBack,
-                    tones: tones,
-                    size: OnboardingPrimaryButton.height,
-                    radius: 16,
-                  ),
-                  const SizedBox(width: _gap),
-                  Expanded(
-                    child: OnboardingPrimaryButton(
-                      label: 'Continuar',
-                      onPressed: selectedId == null ? null : onContinue,
-                      tones: tones,
-                    ),
-                  ),
-                ],
-              ),
+            OnboardingStepActions(
+              tones: tones,
+              label: 'Continuar',
+              onPressed: selectedId == null ? null : onContinue,
+              onBack: onBack,
             ),
           ),
         ],
@@ -81,7 +66,7 @@ class OnboardingSportPanel extends StatelessWidget {
     final top = constraints.maxHeight < 420 ? 14.0 : 26.0;
     final free = constraints.maxHeight -
         top -
-        _headerHeight * grown -
+        OnboardingCredentialStepHeader.height * grown -
         _gridGap -
         _gap * (_rows - 1);
     final smallest = OnboardingSportCard.minHeightOf(context)
@@ -108,72 +93,17 @@ class OnboardingSportPanel extends StatelessWidget {
 
   Widget _enters(double after, Widget child) => OnboardingEntrance(
         controller: controller,
-        progress: () => controller.motion.entered(after),
+        progress: () => controller.motion
+            .enteredOn(OnboardingOpeningStage.primarySport, after),
         child: child,
       );
 
-  Widget _header() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Passo 1 de ${AthleteOnboardingOptions.totalSteps}',
-                        style: AppTypography.soraRegular(
-                          fontSize: onboardingTextSize(13),
-                          height: 16 / 13,
-                          color: tones.accentText,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Semantics(
-                        header: true,
-                        // Numa linha só: quebrado, tomaria o lugar dos esportes.
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'Seu esporte principal?',
-                            style: AppTypography.soraRegular(
-                              fontSize: onboardingTextSize(24),
-                              height: 30 / 24,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.8,
-                              color: tones.palette.text,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              OnboardingIconButton(
-                icon: Icons.logout_rounded,
-                label: 'Sair',
-                onPressed: onSignOut,
-                tones: tones,
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, right: 12),
-            child: Text(
-              'Escolhe um, aquele que você mais pratica.',
-              style: AppTypography.ui(
-                fontSize: onboardingTextSize(14.5),
-                height: 20 / 14.5,
-                color: tones.hintText,
-              ),
-            ),
-          ),
-        ],
+  Widget _header() => OnboardingCredentialStepHeader(
+        step: AthleteOnboardingStep.primarySport,
+        title: 'Seu esporte principal?',
+        subtitle: 'Escolhe um, aquele que você mais pratica.',
+        tones: tones,
+        onSignOut: onSignOut,
       );
 
   Widget _row(int row, double height) {

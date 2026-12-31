@@ -1,11 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../domain/onboarding_credential_layout.dart';
+import '../../../domain/onboarding_credential_shape.dart';
 import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_tones.dart';
 
 /// O clarão atrás da credencial: um fim de tarde fora de foco. Acompanha a
-/// peça de leve e se apaga no passo 1.
+/// peça de leve e se apaga nos passos.
 class OnboardingOpeningBackdropPainter extends CustomPainter {
   OnboardingOpeningBackdropPainter({
     required this.controller,

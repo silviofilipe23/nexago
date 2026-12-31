@@ -5,11 +5,7 @@ import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:flutter/foundation.dart';
 
 import '../../../auth/domain/credential_motion.dart';
-
-/// A peça do desenho aprovado, em pontos dela mesma.
-abstract final class OnboardingCredentialCard {
-  static const Size size = Size(312, 376);
-}
+import 'onboarding_credential_shape.dart';
 
 /// Onde a peça fica numa tela, e quanto ela cresce.
 typedef OnboardingCredentialSeat = ({double top, double scale});
@@ -22,9 +18,12 @@ class OnboardingCredentialLayout {
     required this.centerX,
     required this.welcome,
     required this.step,
+    required this.profile,
+    required this.tucked,
     required this.footer,
     required this.pullHint,
     required this.panel,
+    required this.profilePanel,
     required this.isSideBySide,
   });
 
@@ -82,10 +81,24 @@ class OnboardingCredentialLayout {
         math.min(size.width / _designWidth, _maxScale) * _stripGrowth * shrink;
     final stripBottom = padding.top + _stripHeight * stripScale;
     final panelWidth = math.min(size.width, _maxPanelWidth);
+    final panel = Rect.fromLTWH(
+      (size.width - panelWidth) / 2,
+      stripBottom,
+      panelWidth,
+      math.min(size.height - bottom - stripBottom, _maxPanelHeight),
+    );
+    final profileScale =
+        math.min(size.width / _designWidth, _maxScale) * _stripGrowth;
+    final tucked = (top: padding.top + _tuckedTop, scale: profileScale);
     return OnboardingCredentialLayout._(
       centerX: size.width / 2,
       welcome: (top: top, scale: scale),
       step: (top: stripBottom - card.height * stripScale, scale: stripScale),
+      profile: (
+        top: padding.top + _profileLanyard * profileScale,
+        scale: profileScale,
+      ),
+      tucked: tucked,
       footer: Rect.fromLTRB(
         (size.width - footerWidth) / 2,
         footerTop,
@@ -98,17 +111,20 @@ class OnboardingCredentialLayout {
         size.width,
         hintHeight,
       ),
-      panel: Rect.fromLTWH(
-        (size.width - panelWidth) / 2,
-        stripBottom,
-        panelWidth,
-        math.min(size.height - bottom - stripBottom, _maxPanelHeight),
+      panel: panel,
+      profilePanel: Rect.fromLTRB(
+        panel.left,
+        tucked.top +
+            OnboardingCredentialShape.tuckedHeight * profileScale +
+            _tuckedGap,
+        panel.right,
+        panel.bottom,
       ),
       isSideBySide: false,
     );
   }
 
-  /// Celular deitado: a peça fica pendurada à esquerda nas duas telas.
+  /// Celular deitado: a peça fica pendurada à esquerda em todas as telas.
   factory OnboardingCredentialLayout._sideBySide(
     Size size,
     EdgeInsets padding,
@@ -128,10 +144,18 @@ class OnboardingCredentialLayout {
     final width = footerWidthOf(size, padding);
     final available = size.height - padding.vertical - 2 * _sideInset;
     final height = math.min(footerHeight, available);
+    final panel = Rect.fromLTWH(
+      left,
+      padding.top,
+      width,
+      size.height - padding.vertical - _sideInset,
+    );
     return OnboardingCredentialLayout._(
       centerX: padding.left + (left - padding.left) / 2,
       welcome: seat,
       step: seat,
+      profile: seat,
+      tucked: seat,
       footer: Rect.fromLTWH(
         left,
         padding.top + _sideInset + (available - height) / 2,
@@ -144,12 +168,8 @@ class OnboardingCredentialLayout {
         width,
         hintHeight,
       ),
-      panel: Rect.fromLTWH(
-        left,
-        padding.top,
-        width,
-        size.height - padding.vertical - _sideInset,
-      ),
+      panel: panel,
+      profilePanel: panel,
       isSideBySide: true,
     );
   }
@@ -182,6 +202,11 @@ class OnboardingCredentialLayout {
   static const double _shortHeight = 700;
   static const double _shortStrip = 0.78;
 
+  /// No passo 3 a borda de cima aparece, com um pedaço do cordão.
+  static const double _profileLanyard = 20;
+  static const double _tuckedTop = 4;
+  static const double _tuckedGap = 2;
+
   static const double _minScale = 0.36;
   static const double _maxScale = 1.35;
   static const double _maxFooterWidth = 440;
@@ -194,28 +219,68 @@ class OnboardingCredentialLayout {
   final OnboardingCredentialSeat welcome;
   final OnboardingCredentialSeat step;
 
+  /// O passo 3, com a peça aberta e encolhida.
+  final OnboardingCredentialSeat profile;
+  final OnboardingCredentialSeat tucked;
+
   /// Título, frase, botão e dica das boas-vindas.
   final Rect footer;
 
   /// "Solte para começar".
   final Rect pullHint;
 
-  /// O passo 1, da base da faixa até embaixo.
+  /// Os passos 1 e 2, da base da faixa até embaixo.
   final Rect panel;
+
+  /// O passo 3, da base da peça encolhida até embaixo.
+  final Rect profilePanel;
 
   /// Deitado a peça não sobe: o que está nela continua à vista.
   final bool isSideBySide;
 
-  OnboardingCredentialSeat seatAt(double travel) => (
-        top: credentialLerp(welcome.top, step.top, travel),
-        scale: credentialLerp(welcome.scale, step.scale, travel),
+  /// Quanto a peça do passo 3 encolhe na tela: os campos rolam isto e só
+  /// então passam por baixo dela.
+  double get profileCollapse => isSideBySide
+      ? 0
+      : rectOf(profile, height: OnboardingCredentialShape.profileHeight)
+              .bottom -
+          rectOf(tucked, height: OnboardingCredentialShape.tuckedHeight).bottom;
+
+  OnboardingCredentialSeat seatAt(
+    double travel, {
+    double reveal = 0,
+    double tuck = 0,
+  }) {
+    final strip = _between(welcome, step, travel);
+    if (reveal == 0) return strip;
+    return _between(strip, _between(profile, tucked, tuck), reveal);
+  }
+
+  static OnboardingCredentialSeat _between(
+    OnboardingCredentialSeat from,
+    OnboardingCredentialSeat to,
+    double at,
+  ) =>
+      (
+        top: credentialLerp(from.top, to.top, at),
+        scale: credentialLerp(from.scale, to.scale, at),
       );
 
-  Rect rectOf(OnboardingCredentialSeat seat) => Rect.fromLTWH(
+  /// A forma da peça. Deitado ela é sempre a inteira.
+  OnboardingCredentialShape shapeAt(double reveal, double tuck) =>
+      isSideBySide
+          ? OnboardingCredentialShape.full
+          : OnboardingCredentialShape.at(reveal, tuck);
+
+  Rect rectOf(
+    OnboardingCredentialSeat seat, {
+    double height = OnboardingCredentialShape.fullHeight,
+  }) =>
+      Rect.fromLTWH(
         centerX - OnboardingCredentialCard.size.width / 2 * seat.scale,
         seat.top,
         OnboardingCredentialCard.size.width * seat.scale,
-        OnboardingCredentialCard.size.height * seat.scale,
+        height * seat.scale,
       );
 
   /// Onde a peça espera o cordão, solta: o ponto de encontro com a credencial

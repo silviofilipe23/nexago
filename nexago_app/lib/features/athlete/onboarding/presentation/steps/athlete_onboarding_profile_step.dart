@@ -1,34 +1,35 @@
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../../core/auth/auth_providers.dart';
 import '../../../../../core/deep_link/deep_link_providers.dart';
 import '../../../../../core/formatting/br_phone_format.dart';
-import '../../../../../core/media/profile_image_crop_config.dart';
-import '../../../../../core/media/profile_image_picker.dart';
 import '../../../../../core/observability/flow_error_log.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/router/routes.dart';
-import '../../../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/ui/app_snackbar.dart';
-import '../../../../auth/widgets/auth_form_widgets.dart';
 import '../../../domain/athlete_profile_options.dart';
 import '../../../presentation/widgets/br_state_city_fields.dart';
 import '../../../phone_verification/presentation/phone_verification_field.dart';
 import '../../data/twin_account_check_service.dart';
 import '../../domain/athlete_onboarding_draft.dart';
-import '../../domain/athlete_onboarding_options.dart';
 import '../../domain/athlete_onboarding_providers.dart';
+import '../../domain/onboarding_credential_motion.dart';
 import '../utils/onboarding_input_formatters.dart';
-import '../widgets/onboarding_logout_button.dart';
-import '../widgets/onboarding_progress_header.dart';
-import '../widgets/onboarding_scaffold.dart';
-import '../widgets/onboarding_step_header.dart';
+import '../widgets/onboarding_credential/onboarding_credential_controller.dart';
+import '../widgets/onboarding_credential/onboarding_credential_tones.dart';
+import '../widgets/onboarding_credential/onboarding_field_decoration.dart';
+import '../widgets/onboarding_credential/onboarding_opening_controls.dart';
+import '../widgets/onboarding_credential/onboarding_profile_fields.dart';
+import '../widgets/onboarding_credential/onboarding_scroll_fade.dart';
+import '../widgets/onboarding_credential/onboarding_step_actions.dart';
+import '../widgets/onboarding_credential/onboarding_step_header.dart';
 import '../widgets/twin_account_dialog.dart';
 import '../../../../tournaments/domain/tournament_invite_links.dart';
 
@@ -39,8 +40,34 @@ const String kOnboardingSaveNetworkFailedMessage =
     'A conexão falhou ao salvar o perfil. Verifique a internet e toque em '
     'Concluir de novo: a foto já foi enviada.';
 
+/// O passo 3: os campos que rolam por baixo da credencial, e o envio.
 class AthleteOnboardingProfileStep extends ConsumerStatefulWidget {
-  const AthleteOnboardingProfileStep({super.key});
+  const AthleteOnboardingProfileStep({
+    super.key,
+    required this.controller,
+    required this.tones,
+    required this.collapse,
+    required this.keyboardHeight,
+    required this.onScrolled,
+    required this.onPickPhoto,
+    required this.onBack,
+    required this.onSignOut,
+    required this.onCompleted,
+  });
+
+  final OnboardingCredentialController controller;
+  final OnboardingCredentialTones tones;
+
+  /// Quanto rolar até a credencial terminar de encolher; zero com ela ao lado.
+  final double collapse;
+  final double keyboardHeight;
+  final ValueChanged<double> onScrolled;
+  final VoidCallback onPickPhoto;
+  final VoidCallback onBack;
+  final VoidCallback onSignOut;
+
+  /// O perfil foi salvo e a navegação já saiu.
+  final VoidCallback onCompleted;
 
   @override
   ConsumerState<AthleteOnboardingProfileStep> createState() =>
@@ -54,6 +81,24 @@ class _AthleteOnboardingProfileStepState
   final _phoneCtrl = TextEditingController();
   final _birthCtrl = TextEditingController();
   final _referralCodeCtrl = TextEditingController();
+  final _scroll = ScrollController();
+  final _anchors = {
+    for (final field in _ProfileField.values)
+      field: GlobalKey(debugLabel: field.name),
+  };
+  _ProfileField? _focused;
+
+  static const double _actionsGap = 17;
+  static const double _groupGap = 26;
+  static const double _bottomRoom = 16;
+  static const double _breathing = 54;
+  static const double _fade = 20;
+  static const double _roomForActions = 300;
+
+  static const double _firstAfterMs = 200;
+  static const double _groupEveryMs = 45;
+  static const double _actionsAfterMs = 340;
+
   /// Só o par UF/cidade vive num Form: `BrStateCityFields` traz os próprios
   /// validators e, sem um Form em volta, eles nunca rodariam — o erro apareceria
   /// solto embaixo do bloco em vez de no campo que falta.
@@ -65,12 +110,15 @@ class _AthleteOnboardingProfileStepState
   String? _birthError;
   bool _genderMissing = false;
   bool _photoMissing = false;
+
   /// Número para o qual o atleta já respondeu "não é minha": não pergunta de novo.
   String? _twinAcknowledgedPhone;
 
   @override
   void initState() {
     super.initState();
+    widget.controller.motion.tuck = 0;
+    _scroll.addListener(_onScroll);
     final draft = ref.read(athleteOnboardingDraftProvider);
     _nameCtrl.text = draft.name;
     _nicknameCtrl.text = draft.nickname;
@@ -101,19 +149,8 @@ class _AthleteOnboardingProfileStepState
     _phoneCtrl.dispose();
     _birthCtrl.dispose();
     _referralCodeCtrl.dispose();
+    _scroll.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickPhoto() async {
-    final result = await pickProfileImage(
-      context: context,
-      target: ProfileImageCropTarget.avatar,
-    );
-    if (result == null || !mounted) return;
-    ref
-        .read(athleteOnboardingDraftProvider.notifier)
-        .setAvatar(bytes: result.bytes, contentType: result.contentType);
-    if (_photoMissing) setState(() => _photoMissing = false);
   }
 
   void _syncDraftFromControllers() {
@@ -143,6 +180,7 @@ class _AthleteOnboardingProfileStepState
         _photoMissing = !draft.isPhotoValid;
       });
       _locationFormKey.currentState?.validate();
+      _scrollToFirstProblem();
       return;
     }
 
@@ -174,6 +212,8 @@ class _AthleteOnboardingProfileStepState
             ? AppRoutes.discover
             : pendingDeepLink,
       );
+      // Só enfeite, e depois da navegação: ela não pode depender disto.
+      if (mounted) widget.onCompleted();
     } on AthleteOnboardingSubmitException catch (e) {
       recordFlowError(
         'onboarding:${e.stage.name}',
@@ -267,41 +307,199 @@ class _AthleteOnboardingProfileStepState
         AthleteOnboardingSubmitStage.saveProfile => 'Salvando perfil…',
       };
 
-  @override
-  Widget build(BuildContext context) {
-    final draft = ref.watch(athleteOnboardingDraftProvider);
-    final notifier = ref.read(athleteOnboardingDraftProvider.notifier);
-    final step = AthleteOnboardingStep.profile;
-    final theme = Theme.of(context);
+  /// Fecha o teclado antes: ele esconderia o erro ou o aviso.
+  void _onSubmitPressed() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(_submit());
+  }
 
-    return OnboardingScaffold(
-      topBar: OnboardingProgressHeader(
-        currentStep: step.stepIndex,
-        totalSteps: AthleteOnboardingOptions.totalSteps,
-        onBack: () => context.go(AppRoutes.athleteOnboardingLevel),
-        trailing: const OnboardingLogoutButton(),
+  /// O primeiro campo com problema, na ordem da tela.
+  _ProfileField? _firstProblem() {
+    final draft = ref.read(athleteOnboardingDraftProvider);
+    if (_photoMissing && !draft.isPhotoValid) return _ProfileField.photo;
+    if (_nameError != null) return _ProfileField.name;
+    if (_phoneError != null) return _ProfileField.phone;
+    if (_birthError != null) return _ProfileField.birth;
+    if (_genderMissing) return _ProfileField.gender;
+    if (!draft.isStateValid || !draft.isCityValid) {
+      return _ProfileField.location;
+    }
+    return null;
+  }
+
+  void _scrollToFirstProblem() {
+    final problem = _firstProblem();
+    if (problem == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reveal(problem, isTop: true);
+    });
+  }
+
+  /// Traz o campo para a parte à vista. [isTop]: para o alto dela, mesmo que já
+  /// apareça embaixo.
+  void _reveal(_ProfileField field, {bool isTop = false}) {
+    final target = _anchors[field]?.currentContext?.findRenderObject();
+    if (target == null || !_scroll.hasClients) return;
+    final viewport = RenderAbstractViewport.maybeOf(target);
+    if (viewport == null) return;
+    final position = _scroll.position;
+    final highest = viewport.getOffsetToReveal(target, 0).offset - _breathing;
+    final lowest = viewport.getOffsetToReveal(target, 1).offset + _bottomRoom;
+    final offset = isTop
+        ? highest
+        // Sem lugar para tudo, vale a linha onde a pessoa escreve.
+        : position.pixels.clamp(lowest, math.max(lowest, highest));
+    final to = offset
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if ((to - position.pixels).abs() < 1) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(to);
+      return;
+    }
+    unawaited(
+      _scroll.animateTo(
+        to,
+        duration: AppMotion.base,
+        curve: AppMotion.curve,
       ),
-      body: Column(
+    );
+  }
+
+  /// Com o teclado aberto o campo em uso fica inteiro à vista, com o erro dele.
+  void _revealFocused() {
+    final field = _focused;
+    if (field == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focused == field) _reveal(field);
+    });
+  }
+
+  void _onScroll() => widget.onScrolled(_scroll.offset);
+
+  @override
+  void didUpdateWidget(AthleteOnboardingProfileStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.keyboardHeight > oldWidget.keyboardHeight) _revealFocused();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          // Com o teclado numa tela baixa, o lugar é do campo em uso.
+          final hasActions = widget.keyboardHeight == 0 ||
+              constraints.maxHeight >= _roomForActions;
+          return Column(
+            children: [
+              Expanded(
+                child: OnboardingScrollFade(
+                  // Os campos passam por baixo da credencial.
+                  top: widget.collapse == 0 ? 0 : _fade,
+                  child: _form(),
+                ),
+              ),
+              if (hasActions) ...[
+                const SizedBox(height: _actionsGap),
+                _enters(
+                  _actionsAfterMs,
+                  OnboardingStepActions(
+                    tones: widget.tones,
+                    label: 'Concluir cadastro',
+                    isBusy: _submitting,
+                    busyLabel: _submitting ? _stageLabel : null,
+                    onPressed: _onSubmitPressed,
+                    onBack: widget.onBack,
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      );
+
+  Widget _enters(double after, Widget child) => OnboardingEntrance(
+        controller: widget.controller,
+        progress: () => widget.controller.motion
+            .enteredOn(OnboardingOpeningStage.profile, after),
+        child: child,
+      );
+
+  Widget _form() {
+    final groups = [
+      OnboardingCredentialStepHeader(
+        step: AthleteOnboardingStep.profile,
+        title: 'Perfil básico',
+        subtitle: 'Preenche o essencial pra liberar sua conta.',
+        tones: widget.tones,
+        onSignOut: widget.onSignOut,
+      ),
+      _credentialGroup(),
+      _contactGroup(),
+      _aboutGroup(),
+      _locationGroup(),
+      _referralGroup(),
+    ];
+    return SingleChildScrollView(
+      controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        OnboardingStepActions.side,
+        widget.collapse + (widget.collapse == 0 ? 14 : 24),
+        OnboardingStepActions.side,
+        _bottomRoom,
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const OnboardingStepHeader(
-            stepIndex: 3,
-            totalSteps: AthleteOnboardingOptions.totalSteps,
-            title: 'Perfil básico',
-            subtitle: 'Preenche o essencial pra liberar sua conta.',
+          for (final (index, group) in groups.indexed) ...[
+            if (index > 0) SizedBox(height: index == 1 ? 18 : _groupGap),
+            _enters(_firstAfterMs + index * _groupEveryMs, group),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Marca o lugar do campo e avisa quando ele está em uso.
+  Widget _anchored(_ProfileField field, Widget child) => Focus(
+        key: _anchors[field],
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (hasFocus) {
+          if (hasFocus) {
+            _focused = field;
+            if (widget.keyboardHeight > 0) _revealFocused();
+          } else if (_focused == field) {
+            _focused = null;
+          }
+        },
+        child: child,
+      );
+
+  Widget _credentialGroup() {
+    final draft = ref.watch(athleteOnboardingDraftProvider);
+    final notifier = ref.read(athleteOnboardingDraftProvider.notifier);
+    return OnboardingFieldGroup(
+      title: 'Na credencial',
+      tones: widget.tones,
+      children: [
+        _anchored(
+          _ProfileField.photo,
+          OnboardingPhotoRow(
+            hasPhoto: draft.avatarBytes != null,
+            isFromAccount: draft.avatarFromAccount,
+            isMissing: _photoMissing && !draft.isPhotoValid,
+            tones: widget.tones,
+            onPick: widget.onPickPhoto,
           ),
-          SizedBox(height: 20),
-          _PhotoPickerCard(
-            avatarBytes: draft.avatarBytes,
-            fromAccount: draft.avatarFromAccount,
-            onPick: _pickPhoto,
-            missing: _photoMissing,
-          ),
-          SizedBox(height: 20),
-          const AuthFieldLabel(label: 'NOME *'),
-          AuthTextField(
+        ),
+        _anchored(
+          _ProfileField.name,
+          OnboardingTextField(
             controller: _nameCtrl,
+            label: 'Nome *',
             hintText: 'Seu nome completo',
+            tones: widget.tones,
             textInputAction: TextInputAction.next,
             errorText: _nameError,
             onChanged: (v) {
@@ -309,20 +507,42 @@ class _AthleteOnboardingProfileStepState
               if (_nameError != null) setState(() => _nameError = null);
             },
           ),
-          SizedBox(height: 16),
-          const AuthFieldLabel(label: 'APELIDO (OPCIONAL)'),
-          AuthTextField(
+        ),
+        _anchored(
+          _ProfileField.nickname,
+          OnboardingTextField(
             controller: _nicknameCtrl,
+            label: 'Apelido (opcional)',
             hintText: 'Como prefere ser chamado',
+            tones: widget.tones,
             textInputAction: TextInputAction.next,
             onChanged: notifier.setNickname,
           ),
-          SizedBox(height: 16),
-          const AuthFieldLabel(label: 'WHATSAPP *'),
+        ),
+      ],
+    );
+  }
+
+  Widget _contactGroup() {
+    final draft = ref.watch(athleteOnboardingDraftProvider);
+    final notifier = ref.read(athleteOnboardingDraftProvider.notifier);
+    return OnboardingFieldGroup(
+      title: 'Contato',
+      note: 'É por aqui que o organizador fala com você sobre a inscrição.',
+      tones: widget.tones,
+      children: [
+        _anchored(
+          _ProfileField.phone,
           PhoneVerificationField(
             controller: _phoneCtrl,
             verified: draft.phoneVerified,
             errorText: _phoneError,
+            decoration: onboardingFieldDecoration(
+              widget.tones,
+              label: 'WhatsApp *',
+            ),
+            textStyle: onboardingFieldTextStyle(widget.tones),
+            actionColor: widget.tones.accentText,
             onChanged: (v) {
               notifier.setPhoneNumber(v);
               if (_phoneError != null) setState(() => _phoneError = null);
@@ -333,220 +553,121 @@ class _AthleteOnboardingProfileStepState
               if (_phoneError != null) setState(() => _phoneError = null);
             },
           ),
-          SizedBox(height: 6),
-          Text(
-            'É por aqui que o organizador fala com você sobre a inscrição.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-            ),
-          ),
-          SizedBox(height: 16),
-          const AuthFieldLabel(label: 'DATA DE NASCIMENTO *'),
-          AuthTextField(
+        ),
+      ],
+    );
+  }
+
+  Widget _aboutGroup() {
+    final draft = ref.watch(athleteOnboardingDraftProvider);
+    final notifier = ref.read(athleteOnboardingDraftProvider.notifier);
+    return OnboardingFieldGroup(
+      title: 'Sobre você',
+      tones: widget.tones,
+      children: [
+        _anchored(
+          _ProfileField.birth,
+          OnboardingTextField(
             controller: _birthCtrl,
+            label: 'Data de nascimento *',
             hintText: 'dd/mm/aaaa',
+            tones: widget.tones,
             keyboardType: TextInputType.number,
             inputFormatters: [BrDateInputFormatter()],
             errorText: _birthError,
-            prefixIcon: Icon(
-              Icons.calendar_today_outlined,
-              size: 20,
-              color: context.themeColors.onSurfaceMuted,
-            ),
             onChanged: (v) {
               notifier.setBirthDate(v);
               if (_birthError != null) setState(() => _birthError = null);
             },
           ),
-          SizedBox(height: 16),
-          const AuthFieldLabel(label: 'GÊNERO *'),
-          SizedBox(height: 8),
-          Row(
-            children: AthleteProfileOptions.genders.map((g) {
-              final selected = draft.gender == g;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: g != AthleteProfileOptions.genders.last ? 8 : 0,
-                  ),
-                  child: OutlinedButton(
-                    onPressed: () {
-                      notifier.setGender(g);
-                      if (_genderMissing) {
-                        setState(() => _genderMissing = false);
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: selected
-                          ? AppColors.brand
-                          : context.themeColors.onSurface,
-                      backgroundColor: Colors.transparent,
-                      side: BorderSide(
-                        color: selected
-                            ? AppColors.brand
-                            : context.themeColors.onSurfaceMuted.withValues(
-                                alpha: 0.35,
-                              ),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text(
-                      g,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
+        ),
+        _anchored(
+          _ProfileField.gender,
+          OnboardingChoiceRow(
+            label: 'Gênero *',
+            options: AthleteProfileOptions.genders,
+            selected: draft.gender,
+            errorText: _genderMissing ? 'Selecione o gênero' : null,
+            tones: widget.tones,
+            onSelected: (gender) {
+              notifier.setGender(gender);
+              if (_genderMissing) setState(() => _genderMissing = false);
+            },
           ),
-          if (_genderMissing) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Selecione o gênero',
-              style: theme.textTheme.bodySmall?.copyWith(color: context.themeColors.live),
-            ),
-          ],
-          SizedBox(height: 16),
+        ),
+      ],
+    );
+  }
+
+  Widget _locationGroup() {
+    final draft = ref.watch(athleteOnboardingDraftProvider);
+    final notifier = ref.read(athleteOnboardingDraftProvider.notifier);
+    return OnboardingFieldGroup(
+      title: 'Sua cidade',
+      tones: widget.tones,
+      children: [
+        _anchored(
+          _ProfileField.location,
           Form(
             key: _locationFormKey,
             // Sem isto o erro só sairia da tela no próximo envio: com o modo
             // padrão o campo revalida apenas em `validate()`, e escolher a UF
             // deixaria o "Selecione o estado" vermelho embaixo do campo já
-            // preenchido — os outros campos do passo limpam o erro na hora.
+            // preenchido; os outros campos do passo limpam o erro na hora.
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: BrStateCityFields(
               selectedState: draft.state.isEmpty ? null : draft.state,
               selectedCity: draft.city.isEmpty ? null : draft.city,
               onStateChanged: notifier.setUf,
               onCityChanged: notifier.setCity,
-              useEditProfileStyle: true,
+              textStyle: onboardingFieldTextStyle(widget.tones),
+              decorationBuilder: ({
+                required label,
+                required hintText,
+                suffixIcon,
+              }) =>
+                  onboardingFieldDecoration(
+                widget.tones,
+                label: '$label *',
+                hintText: hintText,
+                suffixIcon: suffixIcon,
+              ),
             ),
           ),
-          SizedBox(height: 16),
-          const AuthFieldLabel(label: 'CÓDIGO DE INDICAÇÃO (OPCIONAL)'),
-          AuthTextField(
-            controller: _referralCodeCtrl,
-            hintText: 'Código de quem te indicou',
-            textInputAction: TextInputAction.done,
-            prefixIcon: Icon(
-              Icons.card_giftcard_rounded,
-              size: 20,
-              color: context.themeColors.onSurfaceMuted,
+        ),
+      ],
+    );
+  }
+
+  Widget _referralGroup() => OnboardingFieldGroup(
+        title: 'Indicação',
+        tones: widget.tones,
+        children: [
+          _anchored(
+            _ProfileField.referral,
+            OnboardingTextField(
+              controller: _referralCodeCtrl,
+              label: 'Código de indicação (opcional)',
+              hintText: 'Código de quem te indicou',
+              tones: widget.tones,
+              textInputAction: TextInputAction.done,
+              onChanged: ref
+                  .read(athleteOnboardingDraftProvider.notifier)
+                  .setReferralCode,
             ),
-            onChanged: notifier.setReferralCode,
           ),
         ],
-      ),
-      primaryLabel: 'Concluir cadastro',
-      primaryLoading: _submitting,
-      statusLabel: _submitting ? _stageLabel : null,
-      onPrimary: _submit,
-    );
-  }
+      );
 }
 
-class _PhotoPickerCard extends StatelessWidget {
-  const _PhotoPickerCard({
-    required this.avatarBytes,
-    required this.onPick,
-    this.fromAccount = false,
-    this.missing = false,
-  });
-
-  final Uint8List? avatarBytes;
-
-  /// A foto veio da conta Google: o card avisa e oferece trocar.
-  final bool fromAccount;
-  final VoidCallback onPick;
-
-  /// Submeteu sem foto: a borda e o subtítulo viram erro, no mesmo padrão dos
-  /// outros campos obrigatórios do passo.
-  final bool missing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasPhoto = avatarBytes != null;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.themeColors.surfaceRaised.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: missing
-              ? AppColors.live
-              : context.themeColors.onSurfaceMuted.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: context.themeColors.surfaceRaised,
-              backgroundImage: hasPhoto ? MemoryImage(avatarBytes!) : null,
-              child: hasPhoto
-                  ? null
-                  : Icon(
-                      Icons.person_outline_rounded,
-                      color: context.themeColors.onSurfaceMuted,
-                    ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Foto de perfil *',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    missing
-                        ? 'Escolha uma foto pra concluir'
-                        : hasPhoto && fromAccount
-                            ? 'Foto da sua conta Google · pode trocar'
-                            : hasPhoto
-                            ? 'Toque em ajustar para recortar de novo'
-                            : 'JPG ou PNG · recorte circular',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: missing
-                          ? context.themeColors.live
-                          : context.themeColors.onSurfaceMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: onPick,
-              icon: Icon(
-                hasPhoto ? Icons.crop_rounded : Icons.photo_camera_outlined,
-                size: 18,
-              ),
-              label: Text(
-                hasPhoto ? (fromAccount ? 'Trocar' : 'Ajustar') : 'Escolher',
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: context.themeColors.onSurface,
-                side: BorderSide(
-                  color: context.themeColors.onSurfaceMuted.withValues(
-                    alpha: 0.35,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+/// Os campos, na ordem da tela.
+enum _ProfileField {
+  photo,
+  name,
+  nickname,
+  phone,
+  birth,
+  gender,
+  location,
+  referral,
 }

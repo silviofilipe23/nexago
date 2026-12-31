@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../../auth/presentation/widgets/auth_loading_credential/credential_perspective.dart';
 import '../../../domain/onboarding_credential_layout.dart';
+import '../../../domain/onboarding_credential_motion.dart';
+import '../../../domain/onboarding_credential_shape.dart';
 import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_face.dart';
 import 'onboarding_lanyard_painter.dart';
@@ -31,11 +33,18 @@ class OnboardingCredentialPainter extends CustomPainter {
 
   /// Quanto o cordão desce ao entrar.
   static const double _lanyardDrop = 430;
+  static const double _lanyardTuck = 110;
+  static const double _exitRoom = 90;
 
   @override
   void paint(Canvas canvas, Size size) {
     final motion = controller.motion;
-    final seat = layout.seatAt(motion.travel);
+    final seat = layout.seatAt(
+      motion.travel,
+      reveal: motion.reveal,
+      tuck: motion.tuck,
+    );
+    final shape = layout.shapeAt(motion.reveal, motion.tuck);
     final tilt = motion.tilt;
     canvas
       ..save()
@@ -48,12 +57,21 @@ class OnboardingCredentialPainter extends CustomPainter {
       ..translate(
         0,
         motion.pull / seat.scale +
-            motion.waiting * OnboardingCredentialLayout.waitingDrop,
+            motion.waiting * OnboardingCredentialLayout.waitingDrop -
+            motion.exit * (seat.top / seat.scale + shape.height + _exitRoom),
       );
     // Como faixa ela fica rente ao fundo, e a sombra cairia no título do passo.
-    _paintShadow(canvas, tilt, 1 - 0.8 * motion.travelUnit);
+    // No passo 3 os campos passam por baixo e ela volta a ter alguma.
+    _paintShadow(
+      canvas,
+      tilt,
+      1 - 0.8 * motion.travelUnit + 0.3 * motion.revealUnit,
+      shape.height,
+    );
 
-    final away = -_lanyardDrop * motion.lanyardAway;
+    // Encolhida, a peça encosta no alto e o cordão some por trás do relógio.
+    final away = -_lanyardDrop * motion.lanyardAway -
+        _lanyardTuck * shape.tuck * shape.reveal;
     canvas
       ..save()
       ..translate(0, away);
@@ -72,6 +90,8 @@ class OnboardingCredentialPainter extends CustomPainter {
     face.paint(
       canvas,
       motion,
+      shape: shape,
+      badge: layout.isSideBySide ? motion.revealUnit : 0,
       // Deitado a peça não sobe: o nome fica.
       identityOpacity: layout.isSideBySide ? 1 : 1 - motion.travelUnit,
     );
@@ -81,7 +101,7 @@ class OnboardingCredentialPainter extends CustomPainter {
       ..translate(0, away);
     OnboardingLanyard.paintClip(canvas);
     canvas.restore();
-    _paintChad(canvas, motion.chad);
+    _paintChad(canvas, motion, shape);
     canvas.restore();
   }
 
@@ -89,8 +109,9 @@ class OnboardingCredentialPainter extends CustomPainter {
     Canvas canvas,
     ({double x, double y, double z}) tilt,
     double strength,
+    double height,
   ) {
-    final rect = Rect.fromLTRB(10, 30, 302, 402)
+    final rect = Rect.fromLTRB(10, math.min(30, height * 0.3), 302, height + 26)
         .shift(Offset(-tilt.y * 1.1, tilt.x * 1.2));
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(60)),
@@ -104,11 +125,19 @@ class OnboardingCredentialPainter extends CustomPainter {
   static const Cubic _fall = Cubic(0.45, 0.05, 0.9, 0.6);
 
   /// A meia-lua que o picote soltou.
-  void _paintChad(Canvas canvas, double? progress) {
-    if (progress == null || progress < 0) return;
+  void _paintChad(
+    Canvas canvas,
+    OnboardingCredentialMotion motion,
+    OnboardingCredentialShape shape,
+  ) {
+    final progress = motion.chad;
+    final field = motion.chadField;
+    if (progress == null || progress < 0 || field == null) return;
     final x = _fall.transform(progress);
     final opacity = progress < 0.7 ? 1.0 : (1 - progress) / 0.3;
-    const box = Rect.fromLTWH(297, 235, 15, 30);
+    const box = Rect.fromLTWH(0, 0, 15, 30);
+    final size = shape.punchRadius / 15;
+    final punch = shape.punchOf(field);
     final half = Path()
       ..moveTo(15, 0)
       ..arcToPoint(
@@ -118,8 +147,9 @@ class OnboardingCredentialPainter extends CustomPainter {
       );
     canvas
       ..save()
-      ..translate(box.center.dx + 14 * x, box.center.dy + 250 * x)
+      ..translate(punch.dx - 7.5 * size + 14 * x, punch.dy + 250 * x)
       ..rotate(230 * x * math.pi / 180)
+      ..scale(size)
       ..translate(-box.width / 2, -box.height / 2)
       ..drawPath(
         half,

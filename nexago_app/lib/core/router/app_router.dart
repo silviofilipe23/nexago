@@ -152,8 +152,6 @@ import '../../features/arenas/presentation/arena_booking_navigation.dart' show s
 import '../../features/athlete_training/presentation/athlete_training_routes.dart';
 import '../../features/athlete/onboarding/domain/onboarding_credential_motion.dart';
 import '../../features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
-import '../../features/athlete/onboarding/presentation/steps/athlete_onboarding_level_step.dart';
-import '../../features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
 import '../../features/athlete/presentation/lesson_payment/lesson_payment_confirmed_page.dart';
 import '../../features/athlete/presentation/lesson_payment/lesson_payment_receipt_page.dart';
 import '../../features/athlete/presentation/athlete_complete_profile_page.dart';
@@ -2341,7 +2339,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'primary-sport',
             name: AppRouteNames.athleteOnboardingPrimarySport,
-            // Mesma página das boas-vindas: a credencial anda entre as duas.
+            // A mesma página nas quatro rotas: a credencial anda entre elas.
             pageBuilder: (context, state) => AthleteOnboardingOpeningPage.page(
               OnboardingOpeningStage.primarySport,
             ),
@@ -2349,12 +2347,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'level',
             name: AppRouteNames.athleteOnboardingLevel,
-            builder: (context, state) => const AthleteOnboardingLevelStep(),
+            pageBuilder: (context, state) => AthleteOnboardingOpeningPage.page(
+              OnboardingOpeningStage.level,
+            ),
           ),
           GoRoute(
             path: 'profile',
             name: AppRouteNames.athleteOnboardingProfile,
-            builder: (context, state) => const AthleteOnboardingProfileStep(),
+            pageBuilder: (context, state) => AthleteOnboardingOpeningPage.page(
+              OnboardingOpeningStage.profile,
+            ),
           ),
         ],
       ),

@@ -3,15 +3,10 @@ import '../../../../core/sports/sport_catalog.dart';
 
 /// Metadado de esporte no onboarding.
 class OnboardingSportOption {
-  const OnboardingSportOption({
-    required this.id,
-    required this.icon,
-    this.dimmed = false,
-  });
+  const OnboardingSportOption({required this.id, required this.icon});
 
   final String id;
   final IconData icon;
-  final bool dimmed;
 
   /// Rótulo do catálogo (`sports/catalog.json`); o ícone é escolha desta tela.
   String get label => SportCatalog.byAppId(id)?.label ?? id;
@@ -85,7 +80,6 @@ abstract final class AthleteOnboardingOptions {
     OnboardingSportOption(
       id: 'other',
       icon: Icons.more_horiz_rounded,
-      dimmed: true,
     ),
   ];
 

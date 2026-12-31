@@ -7,8 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/ui/toast/app_toast_controller.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/widgets/onboarding_credential/onboarding_credential_handle.dart';
 import 'package:nexago_app/features/auth/domain/post_login_bootstrap.dart';
+import 'package:nexago_app/features/auth/presentation/widgets/auth_loading_credential/credential_handoff.dart';
 import 'package:nexago_app/features/auth/presentation/widgets/auth_loading_credential/credential_screen.dart';
+import 'package:nexago_app/features/auth/presentation/widgets/auth_loading_credential/credential_view.dart';
 
 import 'auth_loading_test_support.dart';
 
@@ -137,6 +141,37 @@ void main() {
     await advance(tester, 2000);
     expect(find.text('cadastro').hitTestable(), findsOneWidget);
     expect(find.byType(CredentialScreen), findsNothing);
+    await unmountLoadingPage(tester);
+  });
+
+  testWidgets('nas boas-vindas a peça vai até a de lá, que só então cai', (
+    tester,
+  ) async {
+    await pumpLoadingPage(
+      tester,
+      profile: null,
+      realWelcome: true,
+      destination: () async => AppRoutes.athleteOnboardingWelcome,
+    );
+    OnboardingCredentialMotion waiting() => tester
+        .widget<OnboardingCredentialHandle>(
+          find.byType(OnboardingCredentialHandle, skipOffstage: false),
+        )
+        .controller
+        .motion;
+
+    await advance(tester, 1800);
+    final leaving = tester.widget<CredentialView>(find.byType(CredentialView));
+    expect(leaving.pose.exit.shift.distance, greaterThan(0));
+    expect(credentialHandoffInFlight.value, isTrue);
+    expect([waiting().lanyardAway, waiting().waiting], [1, 1]);
+
+    await advance(tester, 300);
+    expect(find.byType(CredentialScreen), findsNothing);
+    expect(credentialHandoffInFlight.value, isFalse);
+    await advance(tester, 1200);
+    expect([waiting().lanyardAway, waiting().waiting], [0, 0]);
+    expect(find.text('Começar').hitTestable(), findsOneWidget);
     await unmountLoadingPage(tester);
   });
 

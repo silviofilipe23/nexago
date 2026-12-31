@@ -43,8 +43,9 @@ class CredentialView extends StatelessWidget {
             top: origin.dy,
             width: CredentialStage.width,
             height: CredentialStage.height,
-            child: Transform.scale(
-              scale: layout.scale * pose.exit.scale,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: _placement(),
               child: Stack(
                 clipBehavior: Clip.none,
                 fit: StackFit.expand,
@@ -92,6 +93,13 @@ class CredentialView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Matrix4 _placement() {
+    final shift = pose.exit.shift * layout.scale;
+    final scale = layout.scale * pose.exit.scale;
+    return Matrix4.translationValues(shift.dx, shift.dy, 0)
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
   }
 
   Widget _line(CredentialPalette palette) {

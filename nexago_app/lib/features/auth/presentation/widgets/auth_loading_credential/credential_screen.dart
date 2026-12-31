@@ -17,6 +17,11 @@ typedef CredentialLandingFinder = CredentialHomeLanding? Function(
   CredentialLayout layout,
 );
 
+/// Acha onde a credencial das boas-vindas espera; `null` fora delas.
+typedef CredentialWelcomeFinder = CredentialWelcomeTarget? Function(
+  CredentialLayout layout,
+);
+
 /// A tela toda num instante do [clock]: fundo, credencial e texto de apoio.
 class CredentialScreen extends StatelessWidget {
   const CredentialScreen({
@@ -26,6 +31,7 @@ class CredentialScreen extends StatelessWidget {
     required this.identity,
     required this.still,
     this.findLanding,
+    this.findWelcome,
     this.onRetry,
     this.onSignOut,
   });
@@ -37,6 +43,7 @@ class CredentialScreen extends StatelessWidget {
   /// "Reduzir movimento" ligado no aparelho.
   final bool still;
   final CredentialLandingFinder? findLanding;
+  final CredentialWelcomeFinder? findWelcome;
   final VoidCallback? onRetry;
   final VoidCallback? onSignOut;
 
@@ -63,6 +70,7 @@ class CredentialScreen extends StatelessWidget {
           systemMarkSide: CredentialStage.systemMarkSide / layout.scale,
           lift: layout.lift,
           home: landing?.target,
+          welcome: findWelcome?.call(layout),
         );
         return Stack(
           fit: StackFit.expand,

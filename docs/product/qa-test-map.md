@@ -100,15 +100,15 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 **Objetivo:** validar a tela inicial do funil obrigatório pós-cadastro.
 **Pré-condições:** conta recém-criada com `onboardingCompleted = false`.
 
-- [ ] **AT-AUTH-40** — Abrir a tela → **Esperado:** sem barra de progresso/botão voltar; CTA "→ Começar" leva ao passo "Esporte principal".
+- [ ] **AT-AUTH-40** — Abrir a tela → **Esperado:** a credencial com o nome da conta cai e fica pendurada no cordão; sem botão voltar; "Começar" (ou puxar a credencial até "Solte para começar" e soltar) leva ao passo "Esporte principal".
 - [ ] **AT-AUTH-41** — Tentar sair do funil antes de completar (deep link para `/discover`, botão voltar do sistema) → **Esperado:** o guard do router redireciona de volta para o onboarding — não é possível escapar.
 
 ### Onboarding — Esporte principal (rota `/athlete/onboarding/primary-sport`)
 **Pré-condições:** dentro do funil de onboarding.
 
 - [ ] **AT-AUTH-42** — Não selecionar nenhum esporte → **Esperado:** botão "Continuar" permanece desabilitado.
-- [ ] **AT-AUTH-43** — Selecionar "Vôlei de praia" e tocar "Continuar" → **Esperado:** avança para o passo "Nível".
-- [ ] **AT-AUTH-44** — Tocar "Voltar" → **Esperado:** retorna à tela de Boas-vindas.
+- [ ] **AT-AUTH-43** — Selecionar "Vôlei de praia" (o esporte aparece escrito na credencial, no alto) e tocar "Continuar" → **Esperado:** avança para o passo "Nível".
+- [ ] **AT-AUTH-44** — Tocar "Voltar" (ou o voltar do sistema) → **Esperado:** a credencial desce e retorna à tela de Boas-vindas.
 
 ### Onboarding — Nível (rota `/athlete/onboarding/level`)
 **Pré-condições:** esporte principal já selecionado no passo anterior.

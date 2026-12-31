@@ -15,13 +15,18 @@ const double _tracking = -0.035;
 
 /// Tamanho da letra em que as linhas do nome cabem na peça: palavra longa
 /// encolhe, não corta.
-double credentialNameSizeOf(CredentialIdentity identity) {
-  final wanted = identity.hasName ? _largest : _nameless;
+double credentialNameSizeOf(
+  CredentialIdentity identity, {
+  double largest = _largest,
+  double nameless = _nameless,
+  double maxWidth = _maxWidth,
+}) {
+  final wanted = identity.hasName ? largest : nameless;
   final widest = identity.nameLines
-      .map((line) => credentialTextWidth(line, _nameStyle(wanted)))
+      .map((line) => credentialTextWidth(line, credentialNameStyle(wanted)))
       .fold<double>(0, math.max);
-  if (widest <= _maxWidth) return wanted;
-  return math.max(_smallest, wanted * _maxWidth / widest);
+  if (widest <= maxWidth) return wanted;
+  return math.max(_smallest, wanted * maxWidth / widest);
 }
 
 double credentialTextWidth(String text, TextStyle style) {
@@ -35,7 +40,8 @@ double credentialTextWidth(String text, TextStyle style) {
   return width;
 }
 
-TextStyle _nameStyle(double size, [Color? color]) => AppTypography.soraRegular(
+TextStyle credentialNameStyle(double size, [Color? color]) =>
+    AppTypography.soraRegular(
       fontSize: size,
       color: color,
       letterSpacing: size * _tracking,
@@ -62,7 +68,7 @@ class CredentialName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _nameStyle(size, palette.text);
+    final style = credentialNameStyle(size, palette.text);
     final lines = identity.nameLines;
     return Stack(
       clipBehavior: Clip.none,

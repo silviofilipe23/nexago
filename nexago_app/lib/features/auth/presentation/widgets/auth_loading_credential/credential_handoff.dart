@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../athlete/onboarding/domain/onboarding_credential_motion.dart';
+import '../../../../athlete/onboarding/presentation/widgets/onboarding_credential/onboarding_credential_spot.dart';
 import '../../../domain/credential_identity.dart';
 import '../../../domain/credential_pose.dart';
 import '../../../domain/credential_progress.dart';
@@ -14,8 +17,8 @@ import 'credential_screen.dart';
 ///
 /// A peça continua à vista numa camada do navegador raiz enquanto o destino é
 /// montado e entra por baixo, escondido. Depois ela sai: para a Início, o disco
-/// pousa no avatar do cabeçalho; para o resto, encolhe e some. Chame logo antes
-/// de navegar.
+/// pousa no avatar do cabeçalho; para as boas-vindas, vira a credencial que está
+/// lá; para o resto, encolhe e some. Chame logo antes de navegar.
 void startCredentialHandoff(
   OverlayState overlay, {
   required CredentialProgress progress,
@@ -24,6 +27,7 @@ void startCredentialHandoff(
   required bool still,
   required bool toHome,
 }) {
+  credentialHandoffInFlight.value = true;
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => _CredentialHandoff(
@@ -36,11 +40,16 @@ void startCredentialHandoff(
         entry
           ..remove()
           ..dispose();
+        credentialHandoffInFlight.value = false;
       },
     ),
   );
   overlay.insert(entry);
 }
+
+/// A credencial da abertura ainda está por cima da tela. A das boas-vindas
+/// espera ela sair para cair: nunca há duas à vista.
+final ValueNotifier<bool> credentialHandoffInFlight = ValueNotifier(false);
 
 /// O mínimo por cima do destino antes de sair: esconde a transição de página do
 /// sistema e o primeiro quadro, o mais pesado, da tela nova.
@@ -88,6 +97,10 @@ class _CredentialHandoffState extends State<_CredentialHandoff>
   /// Definido quando a peça começa a sair: não troca de saída no meio.
   bool? _landsHome;
 
+  /// Idem, para as boas-vindas.
+  CredentialWelcomeTarget? _welcome;
+  bool _isLeaving = false;
+
   double get _leavesAt => widget.progress.leavesAt ?? widget.startAt;
 
   @override
@@ -100,6 +113,10 @@ class _CredentialHandoffState extends State<_CredentialHandoff>
 
   @override
   void dispose() {
+    // A árvore caiu com a peça no ar: quem espera por ela não pode ficar preso.
+    if (credentialHandoffInFlight.value) {
+      scheduleMicrotask(() => credentialHandoffInFlight.value = false);
+    }
     _clock.dispose();
     super.dispose();
   }
@@ -109,6 +126,7 @@ class _CredentialHandoffState extends State<_CredentialHandoff>
     final total = CredentialExitPose.totalMs(
       still: widget.still,
       toHome: landsHome,
+      toWelcome: _welcome != null,
     );
     if (_clock.now >= _leavesAt + total) {
       _clock.stop();
@@ -127,9 +145,21 @@ class _CredentialHandoffState extends State<_CredentialHandoff>
             identity: widget.identity,
             still: widget.still,
             findLanding: widget.toHome ? _findLanding : null,
+            findWelcome: widget.toHome || widget.still ? null : _findWelcome,
           ),
         ),
       );
+
+  CredentialWelcomeTarget? _findWelcome(CredentialLayout layout) {
+    if (_isLeaving || _clock.now < _leavesAt) return _welcome;
+    _isLeaving = true;
+    final rect = OnboardingCredentialSpot.waitingRect;
+    if (rect == null) return null;
+    return _welcome = CredentialWelcomeTarget(
+      card: layout.rectToStage(rect),
+      tilt: OnboardingCredentialMotion.restTilt,
+    );
+  }
 
   CredentialHomeLanding? _findLanding(
     BuildContext context,

@@ -1,0 +1,38 @@
+# Atleta · Reserva confirmada (conta seed de atleta, simulador 1). Começa na página da "Arena Teste", dia Qui 17.
+# Adaptado: paga "na arena" (pagar online gera cobrança Pix real no Asaas). Cria a reserva de 17/12 08:00 na Arena Teste.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: {point: "38%,81%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Reservar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Pagar online.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Pagar na arena.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: {point: "73%,92%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 4000
+    optional: true

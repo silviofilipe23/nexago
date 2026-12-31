@@ -1,0 +1,19 @@
+# Atleta · Reserva confirmada, parte 3: a reserva de 17/12 na Agenda (o botão Calendário abre o Google Agenda web e pede login: fora do Reel).
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Reservas.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Tudo.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true

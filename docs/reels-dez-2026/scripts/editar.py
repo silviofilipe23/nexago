@@ -59,6 +59,15 @@ def wrap(draw, text, fnt, maxw):
             cur = w
     if cur:
         lines.append(cur)
+    if len(lines) == 2:  # duas linhas: equilibra, sem palavra sozinha embaixo
+        best = None
+        for i in range(1, len(words)):
+            a, b = ' '.join(words[:i]), ' '.join(words[i:])
+            la, lb = draw.textlength(a, font=fnt), draw.textlength(b, font=fnt)
+            if max(la, lb) <= maxw and (best is None or max(la, lb) < best[0]):
+                best = (max(la, lb), [a, b])
+        if best:
+            lines = best[1]
     return lines
 
 
@@ -223,14 +232,36 @@ def sub_png(texto, path):
     img.save(path)
 
 
+CONECTIVOS = {'e', 'de', 'do', 'da', 'dos', 'das', 'o', 'a', 'os', 'as', 'em', 'no', 'na', 'nos', 'nas',
+              'pra', 'pro', 'que', 'com', 'ou', 'um', 'uma', 'por', 'pelo', 'pela', 'se', 'sem', 'à', 'ao'}
+MAX_PALAVRAS = 7
+
+
+def partir_frase(words):
+    """Blocos de até 7 palavras, quebrando de preferência em vírgula e nunca deixando
+    conectivo (e, de, no...) pendurado no fim do bloco."""
+    parts, cur = [], []
+    for i, w in enumerate(words):
+        cur.append(w)
+        resta = len(words) - i - 1
+        pausa = w[-1] in ',:;…' and len(cur) >= 3 and resta >= 2
+        cheio = len(cur) >= MAX_PALAVRAS and resta >= 2
+        if pausa or cheio:
+            leva = []
+            while len(cur) > 2 and cur[-1].lower().strip(',:;') in CONECTIVOS:
+                leva.insert(0, cur.pop())
+            parts.append(cur)
+            cur = leva
+    if cur:
+        parts.append(cur)
+    return [' '.join(p) for p in parts]
+
+
 def chunks_legenda(segs, offset):
-    """Quebra cada frase em blocos de até ~7 palavras, tempo proporcional às letras."""
+    """Quebra cada frase em blocos curtos, tempo proporcional às letras."""
     out = []
     for s in segs:
-        words = s['texto'].split()
-        n = max(1, round(len(words) / 7 + 0.3))
-        size = -(-len(words) // n)
-        parts = [' '.join(words[i:i + size]) for i in range(0, len(words), size)]
+        parts = partir_frase(s['texto'].split())
         tot = sum(len(p) for p in parts)
         t = s['t0']
         for p in parts:

@@ -1,0 +1,40 @@
+# Atleta · Convite da reserva (conta seed de atleta, simulador 1). Começa na Agenda, com a reserva de 17/12 na Arena Teste.
+# Parte 1: gera o link e mostra a folha de compartilhar. A parte 2 (outra conta confirma a vaga) precisa de uma 2ª conta seed de atleta logada.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)RESERVA.*Arena Teste.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Convidar jogadores"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Compartilhar link do jogo.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "(?s)Lembretes"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- tapOn: {point: "50%,8%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true

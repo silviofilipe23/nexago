@@ -1,0 +1,6 @@
+# Atleta · Reserva confirmada, parte 3: a reserva de 17/12 na Agenda (o botão Calendário abre o Google Agenda web e pede login: fora do Reel).
+pausa 1
+tap Reservas.*
+pausa 1.5
+tap Tudo.*
+pausa 1.5

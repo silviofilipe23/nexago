@@ -80,6 +80,7 @@ import '../../features/organizer/presentation/match_ops/organizer_match_quick_sc
 import '../../features/organizer/presentation/match_ops/organizer_match_validate_page.dart';
 import '../../features/organizer/presentation/match_ops/organizer_match_summary_page.dart';
 import '../../features/organizer/presentation/match_ops/organizer_match_insights_page.dart';
+import '../../features/tournaments/domain/partner_swap/partner_swap_roster.dart';
 import '../../features/tournaments/domain/tournament_registration_navigation.dart';
 import '../../features/tournaments/presentation/public_koc_board_page.dart';
 import '../../features/tournaments/presentation/public_match_live_page.dart';
@@ -2970,9 +2971,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               state.pathParameters['tournamentId']?.trim() ?? '';
           final registrationId =
               state.pathParameters['registrationId']?.trim() ?? '';
+          final start = state.extra;
           return TournamentSubstitutionWizardPage(
             tournamentId: tournamentId,
             registrationId: registrationId,
+            start: start is PartnerSwapStart
+                ? start
+                : const PartnerSwapStart(),
           );
         },
       ),

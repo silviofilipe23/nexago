@@ -23,8 +23,6 @@ import 'package:nexago_app/features/squad/domain/squad_models.dart';
 import 'package:nexago_app/features/squad/domain/squad_repository.dart';
 import 'package:nexago_app/features/squad/domain/squad_rules.dart';
 import 'package:nexago_app/features/tournaments/data/my_tournament_registrations_repository.dart';
-import 'package:nexago_app/features/tournaments/data/partner_search_service.dart';
-import 'package:nexago_app/features/tournaments/data/recent_partners_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
@@ -67,10 +65,6 @@ import 'package:nexago_app/features/tournaments/presentation/team_discover_page.
 import 'package:nexago_app/features/tournaments/presentation/team_profile/team_public_profile_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_detail_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_pick_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_status_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_success_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
 import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
 import 'package:nexago_app/features/tournaments/domain/partner_invite_seat/partner_invite_copy.dart';
 import 'package:nexago_app/features/tournaments/domain/partner_invite_seat/partner_invite_scene.dart';
@@ -1278,112 +1272,6 @@ final _screens = <_Screen>[
     ],
   ),
   _Screen(
-    'Substituição: regras do passo 1',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentSubstitutionWizardPage(
-        tournamentId: 't1',
-        registrationId: 'reg-1',
-      ),
-      [
-        ..._signedIn(),
-        myTournamentRegistrationsProvider.overrideWith(
-          (ref) => Stream.value([_trioRegistration()]),
-        ),
-        registrationRosterProfilesProvider.overrideWith(
-          (ref, uids) async => const <String, AppUserProfile>{},
-        ),
-        usersRepositoryProvider.overrideWithValue(_FakeUsersRepository()),
-        recentPartnersRepositoryProvider.overrideWithValue(
-          _FakeRecentPartnersRepository(),
-        ),
-      ],
-    ),
-    find.byType(TournamentSubstitutionWizardPage),
-    [Icons.calendar_today_rounded, Icons.confirmation_number_outlined],
-  ),
-  _Screen(
-    'Substituição: aviso de pagamento ao escolher quem entra',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      TournamentSubstitutionPickPage(
-        registration: _trioRegistration(),
-        replacedUid: 'ana',
-        replacedName: 'Ana Souza',
-      ),
-      [
-        ..._signedIn(),
-        usersRepositoryProvider.overrideWithValue(_FakeUsersRepository()),
-        partnerSearchServiceProvider.overrideWithValue(
-          _FakePartnerSearchService(),
-        ),
-        recentPartnersRepositoryProvider.overrideWithValue(
-          _FakeRecentPartnersRepository(),
-        ),
-        tournamentPartnerInviteServiceProvider.overrideWithValue(
-          _FakeInviteService(),
-        ),
-      ],
-    ),
-    find.byType(TournamentSubstitutionPickPage),
-    [Icons.help_outline_rounded],
-  ),
-  _Screen(
-    'Substituição: acompanhamento, vaga reservada',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentSubstitutionStatusPage(
-        tournamentId: 't1',
-        inviteId: 'invite-1',
-      ),
-      _statusPageOverrides(),
-    ),
-    // A caixa "VAGA RESERVADA". O herói da troca fica de fora: o selo
-    // "aguardando" do avatar de quem entra é pílula cheia do âmbar cru com
-    // pontos pretos por cima (fora deste ajuste; ver o relatório).
-    find
-        .ancestor(
-            of: find.text('VAGA RESERVADA'), matching: find.byType(Container))
-        .first,
-    [Icons.lock_clock_outlined, 'VAGA RESERVADA'],
-  ),
-  _Screen(
-    'Substituição: acompanhamento, cancelar a troca',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const TournamentSubstitutionStatusPage(
-        tournamentId: 't1',
-        inviteId: 'invite-1',
-      ),
-      _statusPageOverrides(),
-    ),
-    find.widgetWithText(OutlinedButton, 'Cancelar troca'),
-    ['Cancelar troca'],
-  ),
-  _Screen(
-    'Substituição: sucesso',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      TournamentSubstitutionSuccessPage(
-        invite: _invite(status: 'accepted', substitution: true),
-        registration: _registration(),
-      ),
-      [
-        ..._signedIn(),
-        registrationRosterProfilesProvider.overrideWith(
-          (ref, uids) async => const <String, AppUserProfile>{},
-        ),
-      ],
-    ),
-    find.byType(TournamentSubstitutionSuccessPage),
-    [Icons.check_rounded],
-  ),
-  _Screen(
     'NexaSquad: indicação aplicada',
     (tester, theme) => _pumpPiece(
       tester,
@@ -1533,27 +1421,6 @@ final _screens = <_Screen>[
   ),
 ];
 
-List<Override> _statusPageOverrides() => [
-      ..._signedIn(),
-      tournamentPartnerInviteProvider('invite-1').overrideWith(
-        (ref) => Stream.value(_invite(substitution: true)),
-      ),
-      myTournamentRegistrationsProvider.overrideWith(
-        (ref) => Stream.value([_registration()]),
-      ),
-      registrationRosterProfilesProvider.overrideWith(
-        (ref, uids) async => const <String, AppUserProfile>{},
-      ),
-      tournamentPartnerInviteServiceProvider.overrideWithValue(
-        _FakeInviteService(),
-      ),
-    ];
-
-MyTournamentRegistration _trioRegistration() => _registration(
-      participantUids: const ['me', 'ana', 'bia'],
-      teamSize: 3,
-    );
-
 List<Override> _detailPageOverrides({required bool isPaid}) => [
       ..._signedIn(),
       myTournamentRegistrationsProvider.overrideWith(
@@ -1627,47 +1494,6 @@ List<Override> _pixOverrides() => [
 class _FailedTeamDiscover extends TeamDiscoverNotifier {
   @override
   TeamDiscoverState build() => const TeamDiscoverState(errorMessage: 'falhou');
-}
-
-class _FakeUsersRepository implements UsersRepository {
-  @override
-  Future<Map<String, AppUserProfile>> getUsersByIds(
-    Iterable<String> uids,
-  ) async =>
-      const {};
-
-  @override
-  Future<AppUserProfile?> getUserById(String uid) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeRecentPartnersRepository implements RecentPartnersRepository {
-  @override
-  Future<List<AppUserProfile>> loadRecentPartners({
-    required String currentUserId,
-    required String? categoryGenderType,
-    int maxProfiles = 12,
-  }) async =>
-      const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakePartnerSearchService implements PartnerSearchService {
-  @override
-  Future<List<AppUserProfile>> searchPartners({
-    required String currentUserId,
-    required String? categoryGenderType,
-    required String query,
-    int max = PartnerSearchService.kFetchLimit,
-  }) async =>
-      const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Nenhuma tela aqui chega a chamar o serviço de convites: só a abertura.

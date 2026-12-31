@@ -24,6 +24,9 @@ import 'package:nexago_app/features/tournaments/presentation/tournament_registra
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_status_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
 
+import 'registration_spot/registration_terms_test_support.dart'
+    show settleSpot;
+
 void main() {
   const meuUid = 'me';
   const tournamentId = 't1';
@@ -264,10 +267,10 @@ void main() {
       );
 
       await tester.tap(find.text('Substituir um atleta da dupla'));
-      await tester.pumpAndSettle();
+      // A tela de troca tem animação contínua: `pumpAndSettle` não termina.
+      await settleSpot(tester);
 
-      // Task 5: o sheet foi aposentado — o toque navega pro wizard dedicado.
-      expect(find.text('Quem não vai poder jogar?'), findsOneWidget);
+      expect(find.text('Pedro sai'), findsOneWidget);
     });
 
     testWidgets(
@@ -299,14 +302,9 @@ void main() {
       );
 
       await tester.tap(find.text('Substituição em curso'));
-      await tester.pumpAndSettle();
+      await settleSpot(tester);
 
-      // Conteúdo exclusivo da tela de acompanhamento (Task 6) — não existe
-      // no card do detalhe, então não há ambiguidade com a rota anterior
-      // ainda montada por baixo.
-      expect(find.text('O QUE FALTA'), findsOneWidget);
-      expect(find.text('Pedido de substituição enviado'), findsOneWidget);
-      expect(find.text('VAGA RESERVADA'), findsOneWidget);
+      expect(find.text('Falta Carla aceitar'), findsOneWidget);
     });
 
     testWidgets('equipe (trio+): copy usa "equipe"/"atleta"', (tester) async {

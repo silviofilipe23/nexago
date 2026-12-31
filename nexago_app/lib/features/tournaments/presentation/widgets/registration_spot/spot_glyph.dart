@@ -15,9 +15,16 @@ enum SpotGlyph {
   send,
   link,
   swap,
+
+  /// Troca entre pessoas, do tamanho dos outros traços.
+  exchange,
   up,
   info,
   bell,
+
+  /// Ninguém é avisado ainda.
+  bellOff,
+  undo,
   leave,
   ticket,
   share,
@@ -138,6 +145,12 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
     [Offset(17.5, 14.8), Offset(7.5, 14.8)],
     [Offset(10, 12.2), Offset(7.3, 14.8), Offset(10, 17.5)],
   ]),
+  SpotGlyph.exchange => _lines(const [
+    [Offset(4, 8.5), Offset(19.5, 8.5)],
+    [Offset(15.5, 4.5), Offset(19.5, 8.5), Offset(15.5, 12.5)],
+    [Offset(20, 15.5), Offset(4.5, 15.5)],
+    [Offset(8.5, 11.5), Offset(4.5, 15.5), Offset(8.5, 19.5)],
+  ]),
   SpotGlyph.up => _lines(const [
     [Offset(12, 18), Offset(12, 6.5)],
     [Offset(7, 11.5), Offset(12, 6.5), Offset(17, 11.5)],
@@ -160,6 +173,31 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
         radius: const Radius.circular(2.3),
         clockwise: false,
       ),
+  SpotGlyph.bellOff =>
+    _lines(const [
+        [Offset(4, 4), Offset(20, 20)],
+      ])
+      ..moveTo(9, 5.3)
+      ..arcToPoint(const Offset(18, 10.5), radius: const Radius.circular(6))
+      ..cubicTo(18, 12.5, 18.3, 14, 18.8, 15)
+      ..moveTo(6.3, 8.5)
+      ..cubicTo(6.1, 9.1, 6, 9.8, 6, 10.5)
+      ..cubicTo(6, 15.5, 4, 17, 4, 17)
+      ..lineTo(16.5, 17)
+      ..moveTo(10, 20.2)
+      ..arcToPoint(
+        const Offset(14, 20.2),
+        radius: const Radius.circular(2.3),
+        clockwise: false,
+      ),
+  SpotGlyph.undo =>
+    _lines(const [
+        [Offset(9, 5), Offset(4, 10), Offset(9, 15)],
+      ])
+      ..moveTo(4.5, 10)
+      ..lineTo(14, 10)
+      ..arcToPoint(const Offset(14, 21), radius: const Radius.circular(5.5))
+      ..lineTo(11, 21),
   SpotGlyph.leave => _lines(const [
     [Offset(13.5, 4), Offset(5.5, 4), Offset(5.5, 20), Offset(13.5, 20)],
     [Offset(10, 12), Offset(20.5, 12)],

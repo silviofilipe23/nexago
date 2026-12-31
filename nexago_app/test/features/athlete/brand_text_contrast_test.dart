@@ -40,7 +40,6 @@ import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/ar
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_section_header.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_unclaimed_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_kpi_grid.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_section_header.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_main_view.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_settings/athlete_settings_group.dart';
@@ -391,48 +390,6 @@ final _screens = <_Screen>[
       Icons.arrow_downward_rounded,
       Icons.local_fire_department_rounded,
     ],
-  ),
-  _Screen(
-    'Home: inscrição em andamento',
-    (tester, theme) => _pump(
-      tester,
-      theme,
-      AthleteHomeRegistrationTracker(
-        items: const [
-          RegistrationProgress(
-            registrationId: 'r1',
-            tournamentId: 't1',
-            categoryId: 'c1',
-            tournamentName: 'Copa Verão',
-            categoryName: 'Dupla Mista B',
-            waitlist: false,
-            steps: [
-              RegistrationProgressStep(
-                label: 'Dupla',
-                caption: 'Convite aceito',
-                state: RegistrationStepState.done,
-              ),
-              RegistrationProgressStep(
-                label: 'Pagamento',
-                caption: 'PIX pendente',
-                state: RegistrationStepState.current,
-              ),
-            ],
-            pendingLabel: 'Falta pagar',
-            currentStep: 2,
-            totalSteps: 3,
-            paymentPending: true,
-            canCancel: true,
-          ),
-        ],
-        onContinue: (_) {},
-        onCancel: (_) {},
-      ),
-    ),
-    _pieceFinder,
-    // O laranja aqui é só o fundo do botão (texto preto); o passo da vez é
-    // amarelo, conferido em athlete_state_tones_contrast_test.
-    const [],
   ),
   _Screen(
     'Home: convite para jogar, avaliação e loja',

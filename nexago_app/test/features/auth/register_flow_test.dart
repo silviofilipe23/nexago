@@ -229,7 +229,7 @@ void _expectSuccessScreen(WidgetTester tester, _Harness h) {
 
   // O que o atleta DEVERIA ver: a tela de sucesso do cadastro.
   expect(
-    find.text('Conta criada!'),
+    find.bySemanticsLabel('Conta criada!'),
     findsOneWidget,
     reason: 'após criar a conta, a tela de sucesso deve aparecer — '
         'se falhou, o fluxo foi engolido no meio (bug da "piscada")',
@@ -415,6 +415,31 @@ void main() {
         isNotNull,
         reason: 'o botão precisa voltar a aceitar toque depois do tempo limite',
       );
+    },
+  );
+
+  testWidgets(
+    'na conta criada, o e-mail é o da sessão e "Completar perfil" vai direto '
+    'ao esporte principal, sem desvio do router',
+    (tester) async {
+      final h = await _pumpFilledRegisterForm(tester);
+      h.profile.add(null);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+      // A entrada inteira.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(find.text('atleta.novo@nexago.test'), findsOneWidget);
+
+      await tester.tap(find.text('Completar perfil de atleta'));
+      await tester.pumpAndSettle();
+
+      expect(
+        h.container.read(goRouterProvider).state.uri.path,
+        AppRoutes.athleteOnboardingPrimarySport,
+      );
+      expect(find.text('Seu esporte principal?'), findsOneWidget);
     },
   );
 }

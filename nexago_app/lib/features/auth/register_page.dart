@@ -11,16 +11,17 @@ import '../../core/auth/auth_providers.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/observability/analytics_service.dart';
 import '../../core/observability/flow_error_log.dart';
+import '../../features/athlete/domain/athlete_profile_providers.dart';
 import '../../features/athlete/onboarding/domain/athlete_onboarding_providers.dart';
 import '../../core/auth/firebase_auth_error_mapper.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../core/ui/app_snackbar.dart';
-import '../../core/ui/feedback/feedback_page.dart';
 import '../../core/ui/fade_slide_in.dart';
 import 'auth_legal_urls.dart';
 import 'domain/auth_password_strength.dart';
+import 'presentation/account_created/account_created_page.dart';
 import 'widgets/auth_form_widgets.dart';
 
 /// Tempo máximo esperando `createUserWithEmailAndPassword` responder. O SDK
@@ -389,7 +390,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   void _completeProfile() {
     ref.read(athleteOnboardingDraftProvider.notifier).reset();
-    context.go(AppRoutes.athleteOnboardingWelcome);
+    // Direto ao primeiro passo: a tela de boas-vindas repetiria a "Conta
+    // criada". Ela segue valendo para quem chega por outros caminhos.
+    context.go(AppRoutes.athleteOnboardingPrimarySport);
   }
 
   @override
@@ -401,19 +404,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     final confirmMismatch = _confirmPasswordError != null;
 
     if (_isSuccessPhase(context)) {
-      return FeedbackPage.success(
-        title: 'Conta criada!',
-        description:
-            'Confirme seu e-mail e complete o perfil para competir nos torneios.',
-        primaryAction: FeedbackAction(
-          label: 'Completar perfil de atleta',
-          onPressed: _busy ? () {} : _completeProfile,
-        ),
-        secondaryAction: FeedbackAction(
-          label: 'Entrar depois',
-          isPrimary: false,
-          onPressed: _busy ? () {} : _signOutAndGoLogin,
-        ),
+      return AccountCreatedPage(
+        // Da sessão, e não do formulário: remontada por `?step=success`, a
+        // página volta com os campos vazios.
+        email: ref.watch(authProvider).valueOrNull?.email ??
+            ref.read(firebaseAuthProvider).currentUser?.email,
+        isLeaving: _busy,
+        // Enquanto o perfil carrega, o `BiometricAppGate` cobre a tela.
+        isCovered: ref.watch(athleteProfileProvider).isLoading,
+        onCompleteProfile: _completeProfile,
+        onEnterLater: _signOutAndGoLogin,
       );
     }
 

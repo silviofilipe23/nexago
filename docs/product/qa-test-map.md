@@ -57,14 +57,16 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 **Objetivo:** validar criação de conta nova com e-mail/senha.
 **Pré-condições:** deslogado; e-mail de teste ainda não cadastrado.
 
-- [ ] **AT-AUTH-17** — Preencher e-mail válido, senha forte (8+ caracteres, maiúscula+minúscula, dígito e caractere especial — indicador "FORTE"), confirmar senha igual, marcar aceite dos termos, tocar "Criar conta" → **Esperado:** conta criada, e-mail de verificação enviado, navega para tela "Conta criada!".
+- [ ] **AT-AUTH-17** — Preencher e-mail válido, senha forte (8+ caracteres, maiúscula+minúscula, dígito e caractere especial — indicador "FORTE"), confirmar senha igual, marcar aceite dos termos, tocar "Criar conta" → **Esperado:** conta criada, e-mail de verificação enviado, navega para a tela "Conta criada!" (foto da quadra ao pôr do sol em tela cheia, sempre escura, também no tema claro), com uma entrada de ~1,6 s que toca uma vez: o sol acende, o selo verde se desenha, o título sobe e a folha chega. A folha mostra "Enviamos a confirmação para" com o e-mail da conta (longo termina em reticências), nunca que ele foi confirmado.
 - [ ] **AT-AUTH-18** — Cadastrar com e-mail já existente → **Esperado:** erro "Este e-mail já está em uso."
 - [ ] **AT-AUTH-19** — Digitar senha fraca (ex. só letras minúsculas) → **Esperado:** indicador "FRACA"; ao tentar enviar, erro "A senha não atende todos os requisitos".
 - [ ] **AT-AUTH-20** — Confirmar senha diferente da senha digitada → **Esperado:** erro "Senhas ainda não conferem." (aparece reativamente ao digitar).
 - [ ] **AT-AUTH-21** — Preencher tudo corretamente mas deixar o checkbox de termos desmarcado e tocar "Criar conta" → **Esperado:** snackbar "Aceite os termos para continuar."; cadastro não é criado.
 - [ ] **AT-AUTH-22** — Tocar em "Termos de uso" / "Política de privacidade" → **Esperado:** abre o link externo correspondente; se falhar, "Não foi possível abrir o link."
-- [ ] **AT-AUTH-23** — Na tela de sucesso, tocar "Completar perfil de atleta" → **Esperado:** vai para o onboarding (Boas-vindas), sem resquício de rascunho anterior.
-- [ ] **AT-AUTH-24** — Na tela de sucesso, tocar "Entrar depois" → **Esperado:** faz signOut e volta para o login.
+- [ ] **AT-AUTH-23** — Na tela de sucesso, tocar "Completar perfil de atleta" → **Esperado:** vai direto para o passo "Esporte principal" (`/athlete/onboarding/primary-sport`), sem passar por Boas-vindas e sem resquício de rascunho anterior.
+- [ ] **AT-AUTH-24** — Na tela de sucesso, tocar "Entrar depois" → **Esperado:** o texto vira "Saindo…" com um indicador, os dois botões param de responder, faz signOut e volta para o login; se falhar, snackbar "Não foi possível sair. Tente novamente." e os botões voltam.
+- [ ] **AT-AUTH-24a** — Na tela de sucesso, tocar na pega (ou no alto da folha) e arrastar a folha para cima e para baixo → **Esperado:** a folha abre e recolhe com mola e uma vibração leve ao encaixar, resiste além dos limites e pode ser agarrada no meio; aberta, mostra "Pode levar um instante para chegar. Olhe também o spam." e o que é cada um dos 3 passos (Esporte, Nível, Perfil); a foto acompanha.
+- [ ] **AT-AUTH-24b** — Abrir a tela de sucesso com "Reduzir movimento" ligado, com a letra do sistema ampliada e num aparelho baixo → **Esperado:** sem entrada nem movimento da foto; nenhum texto cortado, o conteúdo que não couber rola dentro da folha e os dois botões continuam na tela.
 - [ ] **AT-AUTH-25** — (iOS) Verificar botão "Continuar com Apple" na tela de **cadastro** → **Esperado:** aparece **desabilitado** (cinza, sem ação) mesmo em iOS — hoje não é possível criar conta nova via Apple, só logar depois se a conta já existir.
 - [ ] **AT-AUTH-26** — Observar o badge "PASSO 1 / 5" no topo da tela → **Esperado:** aparece fixo mesmo não havendo wizard de 5 passos visível; confirmar com produto se é esperado manter esse texto (não bloqueia o fluxo).
 

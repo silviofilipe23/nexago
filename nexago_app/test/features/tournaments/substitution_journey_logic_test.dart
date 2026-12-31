@@ -63,4 +63,39 @@ void main() {
       );
     });
   });
+
+  group('substitutionTtlProgress', () {
+    test('no início (now == createdAt): 0', () {
+      final createdAt = DateTime.utc(2026, 8, 31, 10, 0);
+      final expiresAt = createdAt.add(const Duration(hours: 48));
+      expect(substitutionTtlProgress(createdAt, expiresAt, createdAt), 0.0);
+    });
+
+    test('no fim (now == expiresAt): 1', () {
+      final createdAt = DateTime.utc(2026, 8, 31, 10, 0);
+      final expiresAt = createdAt.add(const Duration(hours: 48));
+      expect(substitutionTtlProgress(createdAt, expiresAt, expiresAt), 1.0);
+    });
+
+    test('na metade: 0.5', () {
+      final createdAt = DateTime.utc(2026, 8, 31, 10, 0);
+      final expiresAt = createdAt.add(const Duration(hours: 48));
+      final now = createdAt.add(const Duration(hours: 24));
+      expect(substitutionTtlProgress(createdAt, expiresAt, now), 0.5);
+    });
+
+    test('clamp: antes de createdAt não fica negativo', () {
+      final createdAt = DateTime.utc(2026, 8, 31, 10, 0);
+      final expiresAt = createdAt.add(const Duration(hours: 48));
+      final now = createdAt.subtract(const Duration(hours: 1));
+      expect(substitutionTtlProgress(createdAt, expiresAt, now), 0.0);
+    });
+
+    test('clamp: depois de expiresAt não passa de 1', () {
+      final createdAt = DateTime.utc(2026, 8, 31, 10, 0);
+      final expiresAt = createdAt.add(const Duration(hours: 48));
+      final now = expiresAt.add(const Duration(hours: 10));
+      expect(substitutionTtlProgress(createdAt, expiresAt, now), 1.0);
+    });
+  });
 }

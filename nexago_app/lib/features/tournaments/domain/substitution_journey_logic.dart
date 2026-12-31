@@ -54,3 +54,20 @@ SubstitutionInviteOutcome substitutionOutcomeOf(
       return SubstitutionInviteOutcome.stale;
   }
 }
+
+/// Fração 0..1 do TTL já consumido entre [createdAt] e [expiresAt] — alimenta
+/// o anel do prazo. Clampada nos extremos (relógio do cliente pode
+/// derivar um pouco do servidor).
+double substitutionTtlProgress(
+  DateTime createdAt,
+  DateTime expiresAt,
+  DateTime now,
+) {
+  final totalMs = expiresAt.difference(createdAt).inMilliseconds;
+  if (totalMs <= 0) return 1.0;
+  final elapsedMs = now.difference(createdAt).inMilliseconds;
+  final fraction = elapsedMs / totalMs;
+  if (fraction < 0) return 0.0;
+  if (fraction > 1) return 1.0;
+  return fraction;
+}

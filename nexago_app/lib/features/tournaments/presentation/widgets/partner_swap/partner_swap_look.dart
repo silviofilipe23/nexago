@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
-import '../registration_partner_seat/partner_seat_look.dart';
 import '../registration_spot/spot_look.dart';
-import '../registration_waiting_ring/waiting_ring_look.dart';
 
 /// O que a troca soma às medidas e cores da vaga ([SpotLook]).
 abstract final class PartnerSwapLook {
@@ -42,16 +40,12 @@ abstract final class PartnerSwapLook {
 enum PartnerSwapTone {
   /// O lugar aceso.
   open,
-  waiting,
-  done,
 
-  /// Sem nada aceso: recusou, venceu, chaves publicadas, apontar quem sai.
+  /// Sem nada aceso: chaves publicadas, apontar quem sai.
   rest;
 
   Color get light => switch (this) {
     open => AppColors.brand,
-    waiting => PartnerSeatLook.amber,
-    done => WaitingRingLook.green,
     rest => const Color(0xFFC8BEB9),
   };
 
@@ -59,8 +53,6 @@ enum PartnerSwapTone {
   Color glow(SpotPalette palette) {
     final strength = switch (this) {
       open => 0.32,
-      waiting => 0.22,
-      done => 0.30,
       rest => 0.07,
     };
     return light.withValues(alpha: palette.isDark ? strength : strength / 2);
@@ -69,8 +61,6 @@ enum PartnerSwapTone {
   /// O ícone das notas embaixo do tampo.
   Color ink(SpotPalette palette) => switch (this) {
     open => palette.accent,
-    waiting => palette.pending,
-    done => palette.match,
     rest => palette.support,
   };
 }

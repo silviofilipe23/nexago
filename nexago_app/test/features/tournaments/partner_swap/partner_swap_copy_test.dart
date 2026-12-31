@@ -4,7 +4,7 @@ import 'package:nexago_app/features/tournaments/domain/partner_swap/partner_swap
 import 'package:nexago_app/features/tournaments/domain/registration_partner_seat/partner_seat_person.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 
-import 'partner_swap_follow_test_support.dart';
+import 'partner_swap_test_support.dart';
 
 PartnerSeatPerson _person(String uid) =>
     partnerSwapPerson(uid, null, sport: '', name: swapNames[uid]);
@@ -97,9 +97,6 @@ void main() {
     test('com quem sai e quem entra', () {
       final copy = _copy();
       expect(copy.title, ['Sai Mari,', 'entra Carol']);
-      expect(copy.currentUnit, 'Bia e Mari');
-      expect(copy.doneTitle, ['Agora é', 'Bia e Carol']);
-      expect(copy.keptNote, 'Mari segue na dupla. Vaga e pagamento mantidos');
     });
 
     test('sem quem entra, a pergunta', () {
@@ -114,57 +111,21 @@ void main() {
       expect(copy.title, ['Carol joga', 'com Mari']);
       expect(copy.leavingPlate, 'Você sai');
       expect(copy.silence, 'Mari só recebe aviso quando Carol aceitar');
-      expect(copy.keptNote, startsWith('Você segue na dupla'));
-      expect(_copy(leaving: 'bia', staying: const []).doneTitle, [
-        'Carol entrou',
-        'no seu lugar',
-      ]);
     });
 
     test('na equipe, o nome dela', () {
       final copy = _copy(isTeam: true, staying: const ['bia', 'ju', 'lu']);
-      expect(copy.currentUnit, 'Areia Braba');
-      expect(copy.doneTitle, ['Carol entrou', 'na Areia Braba']);
+      expect(copy.stayingLabel, 'Areia Braba');
+      expect(copy.header, 'Trocar na equipe');
     });
 
     test('o dinheiro de cada situação', () {
       String money(PartnerSwapPayment payment) =>
-          _plain(_copy(payment: payment).waitingMoney);
+          _plain(_copy(payment: payment).money);
 
       expect(money(PartnerSwapPayment.paid), contains(r'R$ 180,00 pagos'));
       expect(money(PartnerSwapPayment.unpaid), contains(r'R$ 90,00'));
-      expect(money(PartnerSwapPayment.free), isNot(contains(r'R$')));
-      expect(_copy(payment: PartnerSwapPayment.free).doneMoney, isNull);
+      expect(_copy(payment: PartnerSwapPayment.free).money, isNull);
     });
-  });
-
-  group('reminderWait', () {
-    String? wait(Duration ago) =>
-        PartnerSwapCopy.reminderWait(swapNow.subtract(ago), swapNow);
-
-    test('conta o que falta das seis horas', () {
-      expect(PartnerSwapCopy.reminderWait(null, swapNow), isNull);
-      expect(wait(Duration.zero), 'Outro em 6 horas');
-      expect(wait(const Duration(hours: 5, minutes: 30)), 'Outro em 1 hora');
-      expect(wait(const Duration(hours: 6)), isNull);
-    });
-
-    test('relógio adiantado do servidor não passa de seis horas', () {
-      expect(wait(const Duration(minutes: -5)), 'Outro em 6 horas');
-    });
-  });
-
-  test('viewedLabel', () {
-    String label(Duration ago) =>
-        PartnerSwapCopy.viewedLabel(swapNow.subtract(ago), swapNow);
-
-    expect(
-      PartnerSwapCopy.viewedLabel(null, swapNow),
-      'Ainda não abriu o convite',
-    );
-    expect(label(const Duration(seconds: 20)), 'Viu o convite agora');
-    expect(label(const Duration(minutes: 25)), 'Viu o convite há 25 min');
-    expect(label(const Duration(hours: 1)), 'Viu o convite há 1 hora');
-    expect(label(const Duration(hours: 20)), 'Viu o convite há 20 horas');
   });
 }

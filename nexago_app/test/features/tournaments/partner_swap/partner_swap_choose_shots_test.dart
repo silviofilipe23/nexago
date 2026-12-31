@@ -14,7 +14,7 @@ import '../partner_invite_seat/partner_invite_test_support.dart'
 import '../registration_spot/registration_terms_test_support.dart'
     show loadSpotFonts, settleSpot;
 import 'partner_swap_choose_test_support.dart';
-import 'partner_swap_follow_test_support.dart';
+import 'partner_swap_test_support.dart';
 
 /// Só gera imagem, para comparar com o desenho a olho:
 ///

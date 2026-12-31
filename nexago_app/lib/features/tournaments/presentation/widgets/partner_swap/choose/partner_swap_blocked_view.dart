@@ -10,7 +10,6 @@ import '../../../../domain/partner_swap/partner_swap_roster.dart';
 import '../../registration_partner_seat/partner_seat_look.dart';
 import '../../registration_spot/spot_glyph.dart';
 import '../../registration_spot/spot_look.dart';
-import '../follow/partner_swap_outcome_stage.dart';
 import '../partner_swap_button.dart';
 import '../partner_swap_look.dart';
 import '../partner_swap_pieces.dart';
@@ -145,17 +144,17 @@ class _PartnerSwapBlockedViewState
   }
 
   Widget _pair(PartnerSwapBlockCopy copy) {
-    const centers = [PartnerSwapOutcomePlan.left, PartnerSwapOutcomePlan.right];
+    const centers = [PartnerSwapPairPlan.left, PartnerSwapPairPlan.right];
     return PartnerSwapScene(
       height: 416,
       children: [
-        const PartnerSwapGroove(rect: PartnerSwapOutcomePlan.groove),
-        const PartnerSwapBar(rect: PartnerSwapOutcomePlan.bar),
+        const PartnerSwapGroove(rect: PartnerSwapPairPlan.groove),
+        const PartnerSwapBar(rect: PartnerSwapPairPlan.bar),
         for (final (i, person) in widget.roster.members.indexed) ...[
           PartnerSwapPiece(
             person: person,
             center: centers[i],
-            size: PartnerSwapOutcomePlan.restDisc,
+            size: PartnerSwapPairPlan.disc,
           ),
           PartnerSwapStageCaption(
             center: centers[i].dx,
@@ -206,9 +205,9 @@ class _Lock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Positioned.fromRect(
     rect: Rect.fromCenter(
-      center: PartnerSwapOutcomePlan.seal,
-      width: PartnerSwapOutcomePlan.sealSize + _rim * 2,
-      height: PartnerSwapOutcomePlan.sealSize + _rim * 2,
+      center: PartnerSwapPairPlan.seal,
+      width: PartnerSwapPairPlan.sealSize + _rim * 2,
+      height: PartnerSwapPairPlan.sealSize + _rim * 2,
     ),
     child: ExcludeSemantics(
       child: Container(

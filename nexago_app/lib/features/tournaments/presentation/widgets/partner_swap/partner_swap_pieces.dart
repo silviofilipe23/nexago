@@ -190,10 +190,9 @@ class PartnerSwapGroove extends StatelessWidget {
 
 /// A barra que prende os dois discos de uma dupla.
 class PartnerSwapBar extends StatelessWidget {
-  const PartnerSwapBar({super.key, required this.rect, this.isDone = false});
+  const PartnerSwapBar({super.key, required this.rect});
 
   final Rect rect;
-  final bool isDone;
 
   @override
   Widget build(BuildContext context) => AnimatedPositioned.fromRect(
@@ -202,11 +201,10 @@ class PartnerSwapBar extends StatelessWidget {
     rect: rect,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        gradient: SpotPalette.down(
-          isDone
-              ? const [Color(0xFF7FE3B0), AppColors.win]
-              : const [Color(0xFFF4F4F7), Color(0xFF9C9CA6)],
-        ),
+        gradient: SpotPalette.down(const [
+          Color(0xFFF4F4F7),
+          Color(0xFF9C9CA6),
+        ]),
       ),
     ),
   );

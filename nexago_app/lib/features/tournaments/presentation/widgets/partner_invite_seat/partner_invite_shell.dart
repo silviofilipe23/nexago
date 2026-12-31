@@ -47,6 +47,21 @@ class PartnerInviteFrame {
   }
 }
 
+/// Uma luz do tampo no lugar da do convite, em medidas de
+/// [PartnerInvitePlan.width].
+@immutable
+class PartnerInviteLight {
+  const PartnerInviteLight({
+    required this.color,
+    required this.at,
+    required this.radius,
+  });
+
+  final Color color;
+  final Offset at;
+  final double radius;
+}
+
 /// A casca do convite: o tampo até perto do pé, o cabeçalho, o corpo e as
 /// ações embaixo, sempre à mão.
 class PartnerInviteShell extends StatelessWidget {
@@ -57,6 +72,8 @@ class PartnerInviteShell extends StatelessWidget {
     required this.body,
     required this.footer,
     this.overlay,
+    this.light,
+    this.footerGap,
   });
 
   final PartnerInviteTone tone;
@@ -69,6 +86,12 @@ class PartnerInviteShell extends StatelessWidget {
   /// O painel que cobre o pé.
   final Widget Function(BuildContext context, PartnerInviteFrame frame)?
   overlay;
+
+  /// Sem ela, a luz é a de [tone] em volta do lugar do convite.
+  final PartnerInviteLight? light;
+
+  /// A folga entre o tampo e as ações.
+  final double? footerGap;
 
   static const double _minTop = 24;
   static const double _shortScreen = 700;
@@ -105,7 +128,11 @@ class PartnerInviteShell extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: PartnerInviteTable(tone: tone, frame: frame),
+                    child: PartnerInviteTable(
+                      tone: tone,
+                      frame: frame,
+                      light: light,
+                    ),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(inset, top, inset, 0),
@@ -130,7 +157,7 @@ class PartnerInviteShell extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 inset + SpotLook.margin,
-                isShort ? 18 : 30,
+                footerGap ?? (isShort ? 18 : 30),
                 inset + SpotLook.margin,
                 math.max(safe.bottom + 8, isShort ? 12 : 20),
               ),
@@ -150,29 +177,34 @@ class PartnerInviteTable extends StatelessWidget {
     super.key,
     required this.tone,
     required this.frame,
+    this.light,
   });
 
   final PartnerInviteTone tone;
   final PartnerInviteFrame frame;
+  final PartnerInviteLight? light;
 
   @override
   Widget build(BuildContext context) {
     final palette = SpotPalette.of(context);
-    final at = tone == PartnerInviteTone.joined
-        ? const Offset(195, 170)
-        : PartnerInvitePlan.seat;
+    final at =
+        light?.at ??
+        (tone == PartnerInviteTone.joined
+            ? const Offset(195, 170)
+            : PartnerInvitePlan.seat);
+    final color = light?.color ?? tone.glow(palette);
     return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: tone.glow(palette)),
+      tween: ColorTween(end: color),
       duration: SpotLook.motion(context, PartnerInviteLook.move),
       builder: (_, glow, _) => CustomPaint(
         painter: PartnerInviteTablePainter(
           palette: palette,
-          glow: glow ?? tone.glow(palette),
+          glow: glow ?? color,
           center: Offset(
             frame.inset + at.dx * frame.scale,
             frame.boardTop + at.dy * frame.scale,
           ),
-          radius: 320 * frame.scale,
+          radius: (light?.radius ?? 320) * frame.scale,
         ),
       ),
     );
@@ -272,6 +304,7 @@ class PartnerInviteMessage extends StatelessWidget {
     required this.onBack,
     this.actionLabel,
     this.onAction,
+    this.header = _header,
   });
 
   final String message;
@@ -279,12 +312,15 @@ class PartnerInviteMessage extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// O que o cabeçalho diz, no lugar do nome do torneio.
+  final String header;
+
   @override
   Widget build(BuildContext context) {
     final label = actionLabel;
     return PartnerInviteShell(
       tone: PartnerInviteTone.gone,
-      header: (width) => _plainHeader(width, onBack),
+      header: (width) => _plainHeader(width, onBack, header),
       body: (context, _) => Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(SpotLook.textInset),
@@ -317,14 +353,19 @@ class PartnerInviteMessage extends StatelessWidget {
 
 /// Enquanto o convite não chega, com a saída à mão.
 class PartnerInviteLoading extends StatelessWidget {
-  const PartnerInviteLoading({super.key, required this.onBack});
+  const PartnerInviteLoading({
+    super.key,
+    required this.onBack,
+    this.header = _header,
+  });
 
   final VoidCallback onBack;
+  final String header;
 
   @override
   Widget build(BuildContext context) => PartnerInviteShell(
     tone: PartnerInviteTone.gone,
-    header: (width) => _plainHeader(width, onBack),
+    header: (width) => _plainHeader(width, onBack, header),
     body: (context, _) => Center(
       child: Semantics(
         label: 'Carregando o convite',
@@ -339,11 +380,14 @@ class PartnerInviteLoading extends StatelessWidget {
   );
 }
 
-SpotHeader _plainHeader(double width, VoidCallback onBack) => SpotHeader(
-  name: 'Convite',
-  details: '',
-  cover: const SpotCover(url: null, sport: ''),
-  width: width,
-  onBack: onBack,
-  backLabel: 'Sair do convite',
-);
+const String _header = 'Convite';
+
+SpotHeader _plainHeader(double width, VoidCallback onBack, String name) =>
+    SpotHeader(
+      name: name,
+      details: '',
+      cover: const SpotCover(url: null, sport: ''),
+      width: width,
+      onBack: onBack,
+      backLabel: 'Sair do convite',
+    );

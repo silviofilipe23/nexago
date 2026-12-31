@@ -174,3 +174,16 @@ class PartnerSwapGrid {
 
   double get height => groove.bottom + 18;
 }
+
+/// Onde cada peça fica com a dupla travada: ninguém sai nem entra.
+abstract final class PartnerSwapPairPlan {
+  PartnerSwapPairPlan._();
+
+  static const Rect groove = Rect.fromLTWH(36, 142, 318, 168);
+  static const Rect bar = Rect.fromLTWH(120, 200, 150, 52);
+  static const Offset seal = Offset(195, 308);
+  static const double sealSize = 48;
+  static const Offset left = Offset(120, 226);
+  static const Offset right = Offset(270, 226);
+  static const double disc = 140;
+}

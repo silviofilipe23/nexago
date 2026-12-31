@@ -8,7 +8,7 @@ import 'package:nexago_app/features/tournaments/domain/tournament_discovery_mode
 import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite.dart';
 
 import 'partner_swap/partner_swap_choose_test_support.dart';
-import 'partner_swap/partner_swap_follow_test_support.dart';
+import 'partner_swap/partner_swap_test_support.dart';
 import 'registration_spot/registration_terms_test_support.dart'
     show loadSpotFonts, settleSpot;
 

@@ -3,7 +3,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../../domain/onboarding_credential_motion.dart';
 
-/// O relógio da credencial das boas-vindas: anda só enquanto algo se move.
+/// O relógio da credencial do cadastro: anda só enquanto algo se move.
 class OnboardingCredentialController extends ChangeNotifier {
   OnboardingCredentialController(TickerProvider vsync, this.motion) {
     _ticker = vsync.createTicker(_onTick);
@@ -19,6 +19,12 @@ class OnboardingCredentialController extends ChangeNotifier {
   void apply(void Function(OnboardingCredentialMotion motion) change) {
     change(motion);
     run();
+    notifyListeners();
+  }
+
+  /// Segue o dedo na rolagem: repinta sem acordar o relógio.
+  void nudge(void Function(OnboardingCredentialMotion motion) change) {
+    change(motion);
     notifyListeners();
   }
 

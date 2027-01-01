@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/athlete/onboarding/domain/athlete_onboarding_providers.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
 import 'package:nexago_app/features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
 import 'package:nexago_app/features/athlete/phone_verification/presentation/phone_verification_field.dart';
 
@@ -15,7 +17,9 @@ Future<void> _pumpProfileStep(WidgetTester tester) async {
     ProviderScope(
       child: MaterialApp(
         theme: AppTheme.dark,
-        home: const AthleteOnboardingProfileStep(),
+        home: const AthleteOnboardingOpeningPage(
+          stage: OnboardingOpeningStage.profile,
+        ),
       ),
     ),
   );
@@ -27,7 +31,7 @@ void main() {
       (tester) async {
     await _pumpProfileStep(tester);
 
-    expect(find.text('WHATSAPP *'), findsOneWidget);
+    expect(find.text('WhatsApp *'), findsOneWidget);
     // O número é digitado direto — o SMS virou opcional.
     final phoneField = tester.widget<PhoneVerificationField>(
       find.byType(PhoneVerificationField),

@@ -44,13 +44,15 @@ class _OnboardingPressableState extends State<OnboardingPressable> {
       );
 }
 
-/// O botão laranja das duas telas.
+/// O botão laranja de todas as telas.
 class OnboardingPrimaryButton extends StatelessWidget {
   const OnboardingPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
     required this.tones,
+    this.isBusy = false,
+    this.busyLabel,
   });
 
   static const double height = 58;
@@ -61,6 +63,12 @@ class OnboardingPrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final OnboardingCredentialTones tones;
 
+  /// Trabalhando: não recebe toque e mostra [busyLabel], o que está fazendo.
+  final bool isBusy;
+  final String? busyLabel;
+
+  bool get _isLocked => onPressed == null && !isBusy;
+
   @override
   Widget build(BuildContext context) => OnboardingPressable(
         builder: (onPressedChanged) => SizedBox(
@@ -68,14 +76,14 @@ class OnboardingPrimaryButton extends StatelessWidget {
           width: double.infinity,
           child: Semantics(
             button: true,
-            enabled: onPressed != null,
+            enabled: onPressed != null && !isBusy,
             child: Material(
-              color: onPressed == null ? tones.control : AppColors.brand,
+              color: _isLocked ? tones.control : AppColors.brand,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               animationDuration: AppMotion.base,
               child: InkWell(
-                onTap: onPressed,
+                onTap: isBusy ? null : onPressed,
                 onHighlightChanged: onPressedChanged,
                 highlightColor: AppColors.brandPressed,
                 splashFactory: NoSplash.splashFactory,
@@ -84,22 +92,68 @@ class OnboardingPrimaryButton extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        style: AppTypography.soraRegular(
-                          fontSize: onboardingTextSize(17),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                          color: onPressed == null
-                              ? tones.disabledText
-                              : AppColors.black,
-                        ),
-                      ),
+                      child: isBusy ? _busy() : _text(label),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+        ),
+      );
+
+  Widget _busy() {
+    final busyLabel = this.busyLabel;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: AppColors.black,
+            ),
+          ),
+          if (busyLabel != null) ...[
+            const SizedBox(width: 12),
+            _text(busyLabel),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _text(String text) => Text(
+        text,
+        style: AppTypography.soraRegular(
+          fontSize: onboardingTextSize(17),
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.2,
+          color: _isLocked ? tones.disabledText : AppColors.black,
+        ),
+      );
+}
+
+/// O selo de escolhido.
+class OnboardingCheck extends StatelessWidget {
+  const OnboardingCheck({super.key, this.side = 22});
+
+  final double side;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.brand,
+          shape: BoxShape.circle,
+        ),
+        child: SizedBox.square(
+          dimension: side,
+          child: Icon(
+            Icons.check_rounded,
+            size: side * 16 / 22,
+            color: AppColors.black,
           ),
         ),
       );

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../../../core/text/safe_display_text.dart';
+import '../../../../../../core/theme/app_colors.dart';
+import '../../../../../../core/theme/app_typography.dart';
 import '../../../../../auth/domain/credential_identity.dart';
 import '../../../../../auth/presentation/widgets/auth_loading_credential/credential_name.dart';
-import '../../../../../../core/theme/app_typography.dart';
 import '../../../domain/onboarding_credential_motion.dart';
 import 'onboarding_credential_tones.dart';
 
@@ -16,11 +18,25 @@ class OnboardingCredentialContent {
     required this.identity,
     this.sport,
     this.level,
+    this.photo,
+    this.isComplete = false,
   });
 
   final CredentialIdentity identity;
   final String? sport;
   final String? level;
+
+  /// De quem carregou a foto; aqui só é desenhada.
+  final ui.Image? photo;
+
+  /// O cadastro terminou: o último picote também está furado.
+  final bool isComplete;
+
+  bool isFilled(OnboardingCredentialField field) => switch (field) {
+        OnboardingCredentialField.account => true,
+        OnboardingCredentialField.profile => isComplete,
+        _ => valueOf(field) != null,
+      };
 
   String? valueOf(OnboardingCredentialField field) => switch (field) {
         OnboardingCredentialField.sport => sport,
@@ -32,7 +48,7 @@ class OnboardingCredentialContent {
   OnboardingCredentialField? get next {
     if (sport == null) return OnboardingCredentialField.sport;
     if (level == null) return OnboardingCredentialField.level;
-    return OnboardingCredentialField.profile;
+    return isComplete ? null : OnboardingCredentialField.profile;
   }
 
   /// A frase que o leitor de tela diz no lugar do desenho.
@@ -43,12 +59,13 @@ class OnboardingCredentialContent {
     final missing = [
       if (sport == null) 'esporte',
       if (level == null) 'nível',
-      'perfil',
+      if (!isComplete) 'perfil',
     ];
-    final list = missing.length == 1
-        ? 'Falta ${missing.single}'
-        : 'Faltam ${missing.take(missing.length - 1).join(', ')}'
-            ' e ${missing.last}';
+    final list = switch (missing) {
+      [] => 'Completa',
+      [final only] => 'Falta $only',
+      [...final first, final last] => 'Faltam ${first.join(', ')} e $last',
+    };
     return [
       owner,
       'Conta criada',
@@ -63,10 +80,18 @@ class OnboardingCredentialContent {
       other is OnboardingCredentialContent &&
       other.sport == sport &&
       other.level == level &&
+      identical(other.photo, photo) &&
+      other.isComplete == isComplete &&
       other.identity.nameLines.join('\n') == identity.nameLines.join('\n');
 
   @override
-  int get hashCode => Object.hash(sport, level, identity.nameLines.join('\n'));
+  int get hashCode => Object.hash(
+        sport,
+        level,
+        photo,
+        isComplete,
+        identity.nameLines.join('\n'),
+      );
 }
 
 /// Os textos da peça já medidos: o pintor só os põe no lugar.
@@ -78,6 +103,10 @@ class OnboardingCredentialText {
     OnboardingCredentialContent content,
     OnboardingCredentialTones tones,
   )   : name = _nameOf(content.identity, tones),
+        profileName = _profileNameOf(content.identity, tones),
+        nameLine = _nameLineOf(content.identity, tones),
+        cameraAsk = _camera(AppColors.black),
+        cameraDone = _camera(tones.palette.text),
         account = _paint(
           'Conta criada',
           _style(15, FontWeight.w600, tones.palette.text),
@@ -107,12 +136,29 @@ class OnboardingCredentialText {
   static const double _valueWidth = 180;
 
   final TextPainter name;
+
+  /// O nome ao lado da foto no passo 3, aberto e numa linha só.
+  final TextPainter profileName;
+  final TextPainter nameLine;
+
+  /// A câmera do disco: pedindo a foto e já com ela.
+  final TextPainter cameraAsk;
+  final TextPainter cameraDone;
   final TextPainter account;
   final Map<OnboardingCredentialField, TextPainter> labels;
   final Map<OnboardingCredentialField, TextPainter> values;
 
   void dispose() {
-    for (final painter in [name, account, ...labels.values, ...values.values]) {
+    for (final painter in [
+      name,
+      profileName,
+      nameLine,
+      cameraAsk,
+      cameraDone,
+      account,
+      ...labels.values,
+      ...values.values,
+    ]) {
       painter.dispose();
     }
   }
@@ -157,6 +203,63 @@ class OnboardingCredentialText {
       ),
       maxWidth: _nameWidth + 8,
       maxLines: lines.length,
+    );
+  }
+
+  static const double _profileNameWidth = 168;
+  static const double _nameLineWidth = 218;
+  static const double _nameLineSize = 25;
+  static const double _smallestNameLine = 15;
+
+  static TextPainter _profileNameOf(
+    CredentialIdentity identity,
+    OnboardingCredentialTones tones,
+  ) {
+    final lines = identity.nameLines;
+    return _paint(
+      sanitizeUtf16(lines.join('\n')),
+      credentialNameStyle(
+        credentialNameSizeOf(
+          identity,
+          largest: lines.length == 1 ? 33 : 26,
+          nameless: 20,
+          maxWidth: _profileNameWidth,
+        ),
+        tones.palette.text,
+      ),
+      maxWidth: _profileNameWidth,
+      maxLines: lines.length,
+    );
+  }
+
+  static TextPainter _nameLineOf(
+    CredentialIdentity identity,
+    OnboardingCredentialTones tones,
+  ) {
+    final line = sanitizeUtf16(identity.nameLines.join(' '));
+    final width =
+        credentialTextWidth(line, credentialNameStyle(_nameLineSize));
+    final size = width <= _nameLineWidth
+        ? _nameLineSize
+        : math.max(_smallestNameLine, _nameLineSize * _nameLineWidth / width);
+    return _paint(
+      line,
+      credentialNameStyle(size, tones.palette.text),
+      maxWidth: _nameLineWidth,
+    );
+  }
+
+  static TextPainter _camera(Color color) {
+    const icon = Icons.photo_camera_rounded;
+    return _paint(
+      String.fromCharCode(icon.codePoint),
+      TextStyle(
+        fontFamily: icon.fontFamily,
+        package: icon.fontPackage,
+        fontSize: 20,
+        height: 1,
+        color: color,
+      ),
     );
   }
 

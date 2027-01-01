@@ -22,6 +22,9 @@ class PhoneVerificationField extends StatelessWidget {
     required this.onChanged,
     required this.onVerified,
     this.errorText,
+    this.decoration,
+    this.textStyle,
+    this.actionColor,
   });
 
   /// Número em edição, já mascarado (`(62) 99999-9999`).
@@ -35,6 +38,11 @@ class PhoneVerificationField extends StatelessWidget {
   /// Chamado com o telefone verificado quando o fluxo de SMS conclui.
   final ValueChanged<String> onVerified;
   final String? errorText;
+
+  /// Aparência de quem embute o campo; sem ela, o cartão padrão.
+  final InputDecoration? decoration;
+  final TextStyle? textStyle;
+  final Color? actionColor;
 
   Future<void> _openSheet(BuildContext context) async {
     final result = await showPhoneVerificationSheet(
@@ -50,6 +58,8 @@ class PhoneVerificationField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hasError = errorText != null;
+    final decoration = this.decoration;
+    if (decoration != null) return _decorated(context, decoration);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,4 +141,46 @@ class PhoneVerificationField extends StatelessWidget {
       ],
     );
   }
+
+  Widget _decorated(BuildContext context, InputDecoration decoration) =>
+      TextField(
+        controller: controller,
+        readOnly: verified,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [BrPhoneInputFormatter()],
+        onChanged: onChanged,
+        style: textStyle,
+        decoration: decoration.copyWith(
+          hintText: '(00) 00000-0000',
+          helperText: verified
+              ? 'Verificado por SMS'
+              : 'Verificar por SMS é opcional',
+          helperStyle: verified
+              ? decoration.helperStyle?.copyWith(
+                  color: context.themeColors.win,
+                )
+              : null,
+          errorText: errorText,
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (verified)
+                Icon(
+                  Icons.verified_rounded,
+                  size: 20,
+                  color: context.themeColors.win,
+                ),
+              TextButton(
+                onPressed: () => _openSheet(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: actionColor,
+                  minimumSize: const Size(48, 48),
+                ),
+                child: Text(verified ? 'Trocar' : 'Verificar'),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+        ),
+      );
 }

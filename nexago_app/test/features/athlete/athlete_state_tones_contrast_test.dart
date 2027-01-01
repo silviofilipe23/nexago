@@ -41,7 +41,9 @@ import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_h
 import 'package:nexago_app/features/athlete/domain/match_history/athlete_tournament_detail_models.dart';
 import 'package:nexago_app/features/athlete/domain/profile_completion_models.dart';
 import 'package:nexago_app/features/athlete/domain/sand_rank/sand_rank_providers.dart';
-import 'package:nexago_app/features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/widgets/onboarding_credential/onboarding_profile_fields.dart';
 import 'package:nexago_app/features/athlete/phone_verification/data/phone_verification_service.dart';
 import 'package:nexago_app/features/athlete/phone_verification/presentation/phone_verification_field.dart';
 import 'package:nexago_app/features/athlete/phone_verification/presentation/phone_verification_sheet.dart';
@@ -406,9 +408,12 @@ Future<void> _openIncompleteOnboarding(
   WidgetTester tester,
   ThemeData theme,
 ) async {
-  await _pumpPage(tester, theme, const AthleteOnboardingProfileStep(), [
-    brLocationsDataProvider.overrideWith((ref) => Future.error('sem rede')),
-  ]);
+  await _pumpPage(
+    tester,
+    theme,
+    const AthleteOnboardingOpeningPage(stage: OnboardingOpeningStage.profile),
+    [brLocationsDataProvider.overrideWith((ref) => Future.error('sem rede'))],
+  );
   await tester.ensureVisible(find.text('Concluir cadastro'));
   await tester.tap(find.text('Concluir cadastro'));
   await tester.pump();
@@ -472,11 +477,9 @@ final _screens = <_Screen>[
   _Screen(
     'Cadastro: foto, gênero, WhatsApp e cidades com erro',
     _openIncompleteOnboarding,
-    // As peças que pintam o tom trocado. Os campos de nome e nascimento
-    // (AuthTextField) pintam o colorScheme.error do tema, fora desta troca.
     find.byWidgetPredicate(
       (w) =>
-          w.runtimeType.toString() == '_PhotoPickerCard' ||
+          w is OnboardingPhotoRow ||
           (w is Text && w.data == 'Selecione o gênero') ||
           w is PhoneVerificationField ||
           w is BrStateCityFields,

@@ -2,8 +2,18 @@ import 'dart:math' as math;
 
 import '../../../auth/domain/credential_motion.dart';
 
-/// As duas telas que dividem a mesma credencial.
-enum OnboardingOpeningStage { welcome, primarySport }
+/// As quatro telas que dividem a mesma credencial, na ordem do cadastro.
+enum OnboardingOpeningStage {
+  welcome,
+  primarySport(OnboardingCredentialField.sport),
+  level(OnboardingCredentialField.level),
+  profile(OnboardingCredentialField.profile);
+
+  const OnboardingOpeningStage([this.field]);
+
+  /// O campo que a tela preenche na credencial.
+  final OnboardingCredentialField? field;
+}
 
 /// O que soltar a credencial pede para a tela fazer.
 enum OnboardingCredentialRelease { none, start, goBack }
@@ -11,8 +21,8 @@ enum OnboardingCredentialRelease { none, start, goBack }
 /// O que está escrito na credencial, de cima para baixo.
 enum OnboardingCredentialField { account, sport, level, profile }
 
-/// A física da credencial pendurada: queda, balanço, puxão e a subida para o
-/// passo 1. Só contas, em função do tempo passado em [advance].
+/// A física da credencial pendurada: queda, balanço, puxão, a subida para os
+/// passos e a saída. Só contas, em função do tempo passado em [advance].
 ///
 /// Tamanhos em pontos da peça (312 × 376) e ângulos em graus.
 class OnboardingCredentialMotion {
@@ -24,14 +34,15 @@ class OnboardingCredentialMotion {
     bool held = false,
   }) : _stage = stage {
     _travel.value = _travelTarget;
-    // Só as boas-vindas têm a queda: no passo 1 a peça já subiu.
+    _reveal.value = _revealTarget;
+    // Só as boas-vindas têm a queda: nos passos a peça já subiu.
     _introAt = switch (stage) {
       OnboardingOpeningStage.welcome => held ? null : 0,
-      OnboardingOpeningStage.primarySport => -_introDoneMs,
+      _ => -_introDoneMs,
     };
   }
 
-  /// Quanto puxar para começar, e do passo 1 quanto puxar para voltar.
+  /// Quanto puxar para começar, e de um passo quanto puxar para voltar.
   static const double startPull = 84;
   static const double backPull = 44;
 
@@ -49,9 +60,12 @@ class OnboardingCredentialMotion {
   bool _hooked = false;
   bool _active = true;
   OnboardingOpeningStage _stage;
+  OnboardingOpeningStage? _previousStage;
   double? _dragFrom;
+  double _tuck = 0;
 
   final _Spring _travel = _Spring(stiffness: 120, damping: 20);
+  final _Spring _reveal = _Spring(stiffness: 120, damping: 20);
   final _Spring _pull = _Spring(stiffness: 190, damping: 16);
   final _Spring _pitch = _Spring(stiffness: 130, damping: 12);
   final _Spring _yaw = _Spring(stiffness: 130, damping: 11);
@@ -62,16 +76,32 @@ class OnboardingCredentialMotion {
   double _lightTargetY = 0;
 
   final Map<OnboardingCredentialField, double> _cutAt = {};
-  double? _writtenAt;
+  final Map<OnboardingCredentialField, double> _writtenAt = {};
   double? _chadAt;
+  OnboardingCredentialField? _chadField;
+  double _photoAt = double.negativeInfinity;
+  double? _leaveAt;
 
   OnboardingOpeningStage get stage => _stage;
   double get _travelTarget =>
-      _stage == OnboardingOpeningStage.primarySport ? 1 : 0;
+      _stage == OnboardingOpeningStage.welcome ? 0 : 1;
+  double get _revealTarget => _stage == OnboardingOpeningStage.profile ? 1 : 0;
 
-  /// Das boas-vindas (0) ao passo 1 (1). Passa um pouco do alvo.
+  /// Das boas-vindas (0) aos passos (1). Passa um pouco do alvo.
   double get travel => _travel.value;
   double get travelUnit => credentialUnit(travel);
+
+  /// Da faixa dos passos (0) à credencial de foto e nome do passo 3 (1).
+  double get reveal => _reveal.value;
+  double get revealUnit => credentialUnit(reveal);
+
+  /// Quanto a credencial do passo 3 já encolheu para dar lugar aos campos.
+  /// Ao sair ela abre de novo, para se despedir inteira.
+  double get tuck =>
+      _tuck * (1 - credentialSpring(_now, _leaveAt, _unfoldMs, still: still));
+  set tuck(double value) => _tuck = credentialUnit(value);
+
+  static const double _unfoldMs = 320;
 
   /// Quanto a peça desceu na mão da pessoa.
   double get pull => _pull.value;
@@ -133,6 +163,22 @@ class OnboardingCredentialMotion {
   /// Entrada de um item da tela atual, [after] ms depois da troca.
   double entered(double after) => _entrance(_stageAt, after);
 
+  /// Entrada de um item de [stage]. De quem sai, tudo fica no lugar.
+  double enteredOn(OnboardingOpeningStage stage, double after) =>
+      stage == _stage ? entered(after) : 1;
+
+  /// Quanto de um passo está à vista. Entre dois passos o que sai se apaga
+  /// antes de o outro chegar; para as boas-vindas, sai com a peça.
+  double shown(OnboardingOpeningStage stage) {
+    if (stage == _stage) return 1;
+    if (stage != _previousStage) return 0;
+    return _stage == OnboardingOpeningStage.welcome
+        ? credentialUnit(travelUnit * 3 - 2)
+        : 1 - credentialRamp(_now, _stageAt, _stepOutMs, still: still);
+  }
+
+  static const double _stepOutMs = 160;
+
   static const double _entranceMs = 420;
 
   double _entrance(double? from, double after) {
@@ -162,6 +208,22 @@ class OnboardingCredentialMotion {
   double get lit =>
       math.max(credentialUnit((pullRatio - 0.15) * 1.2), travelUnit);
 
+  /// Quanto o picote de [field] está aceso. Cada passo acende só o dele; nas
+  /// boas-vindas, o do esporte ou o de [next], o primeiro por preencher.
+  double litOf(
+    OnboardingCredentialField field, {
+    required OnboardingCredentialField? next,
+  }) {
+    final own = _stage.field;
+    if (field == own) {
+      return own == OnboardingCredentialField.sport
+          ? lit
+          : math.min(lit, entered(0));
+    }
+    if (own == null && field == OnboardingCredentialField.sport) return lit;
+    return field == next ? math.max(0, lit - travelUnit) : 0;
+  }
+
   /// A respiração do picote aceso. Assenta cheia junto com o balanço.
   double get breath {
     final wave = 0.5 - 0.5 * math.cos((_now - _wakeAt) / 1600 * 2 * math.pi);
@@ -189,10 +251,34 @@ class OnboardingCredentialMotion {
   static const double _cutMs = 240;
 
   /// Quanto do esporte já foi escrito.
-  double get written {
-    final x = credentialRamp(_now, _writtenAt, _entranceMs, still: still);
+  double get written => writtenOf(OnboardingCredentialField.sport);
+
+  /// Quanto do campo já foi escrito.
+  double writtenOf(OnboardingCredentialField field) {
+    final x =
+        credentialRamp(_now, _writtenAt[field], _entranceMs, still: still);
     return x * x * (3 - 2 * x);
   }
+
+  /// Quanto a foto do disco já chegou.
+  double get photo => credentialSpring(_now, _photoAt, _photoMs, still: still);
+
+  static const double _photoMs = 360;
+
+  /// Quanto a peça completa já subiu para fora da tela.
+  double get exit {
+    final x = credentialRamp(
+      _now,
+      _leaveAt == null ? null : _leaveAt! + _farewellMs,
+      _exitMs,
+      still: still,
+    );
+    return x * x * x;
+  }
+
+  /// O tempo de ver a peça completa, contando o último picote.
+  static const double _farewellMs = 640;
+  static const double _exitMs = 300;
 
   /// O pedaço que o picote soltou, de 0 a 1; `null` quando não há nenhum.
   double? get chad {
@@ -204,12 +290,15 @@ class OnboardingCredentialMotion {
 
   static const double _chadMs = 800;
 
+  /// De qual picote é o pedaço.
+  OnboardingCredentialField? get chadField => _chadField;
+
   /// Nada mais se move: o relógio pode parar.
   bool get isResting =>
       !_active &&
       !isDragging &&
       _introAt != null &&
-      [_travel, _pull, _pitch, _yaw, _swing].every((s) => s.isResting);
+      [_travel, _reveal, _pull, _pitch, _yaw, _swing].every((s) => s.isResting);
 
   /// Solta a queda que esperava a credencial da abertura sair da frente.
   void drop() {
@@ -220,6 +309,8 @@ class OnboardingCredentialMotion {
 
   void goTo(OnboardingOpeningStage stage) {
     if (_stage == stage) return;
+    final isForward = stage.index > _stage.index;
+    _previousStage = _stage;
     _stage = stage;
     _stageAt = _now;
     // Quem começa antes de a queda acabar não a vê de novo na volta.
@@ -227,29 +318,45 @@ class OnboardingCredentialMotion {
     _hooked = true;
     _dragFrom = null;
     _release();
-    if (stage == OnboardingOpeningStage.welcome) _swing.velocity += 14;
+    if (stage == OnboardingOpeningStage.welcome) {
+      _swing.velocity += 14;
+    } else {
+      _yaw.velocity += isForward ? -70 : 70;
+    }
     _wake();
   }
 
   /// O campo já estava preenchido ao abrir a tela.
   void prefill(OnboardingCredentialField field) {
     _cutAt[field] = double.negativeInfinity;
-    if (field == OnboardingCredentialField.sport) {
-      _writtenAt = double.negativeInfinity;
-    }
+    _writtenAt[field] = double.negativeInfinity;
   }
 
-  /// Escreve o esporte; na primeira vez também fura o picote.
-  void writeSport() {
-    _writtenAt = _now;
-    if (!_cutAt.containsKey(OnboardingCredentialField.sport)) {
-      _cutAt[OnboardingCredentialField.sport] = _now;
+  void writeSport() => write(OnboardingCredentialField.sport);
+
+  /// Escreve o campo; na primeira vez também fura o picote.
+  void write(OnboardingCredentialField field) {
+    _writtenAt[field] = _now;
+    if (!_cutAt.containsKey(field)) {
+      _cutAt[field] = _now;
       _chadAt = _now;
+      _chadField = field;
       _yaw.velocity -= 110;
       _pitch.velocity += 60;
       _pull.velocity += 90;
     }
     _wake();
+  }
+
+  void showPhoto() {
+    _photoAt = _now;
+    _wake();
+  }
+
+  /// Fura o último picote, mostra a peça completa e a leva embora.
+  void leave() {
+    write(OnboardingCredentialField.profile);
+    _leaveAt = _now;
   }
 
   void grab() {
@@ -290,8 +397,8 @@ class OnboardingCredentialMotion {
     return switch (_stage) {
       OnboardingOpeningStage.welcome when pulled > startPull =>
         OnboardingCredentialRelease.start,
-      OnboardingOpeningStage.primarySport when pulled > backPull =>
-        OnboardingCredentialRelease.goBack,
+      OnboardingOpeningStage.welcome => OnboardingCredentialRelease.none,
+      _ when pulled > backPull => OnboardingCredentialRelease.goBack,
       _ => OnboardingCredentialRelease.none,
     };
   }
@@ -353,6 +460,7 @@ class OnboardingCredentialMotion {
     final t = _now - _wakeAt;
     final wind = _wind;
     _travel.step(h, _travelTarget);
+    _reveal.step(h, _revealTarget);
     if (!isDragging) _pull.step(h, _pull.target);
     _pitch.step(h, _pitch.target + wind * 1.1 * math.sin(t / 1700));
     _yaw.step(h, _yaw.target + wind * 3.2 * math.sin(t / 2300));
@@ -363,6 +471,7 @@ class OnboardingCredentialMotion {
 
   void _settle() {
     _travel.jumpTo(_travelTarget);
+    _reveal.jumpTo(_revealTarget);
     if (!isDragging) _pull.jumpTo(_pull.target);
     _pitch.jumpTo(_pitch.target);
     _yaw.jumpTo(_yaw.target);

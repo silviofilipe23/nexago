@@ -24,6 +24,12 @@ class OnboardingCredentialTones {
     required this.control,
     required this.controlIcon,
     required this.disabledText,
+    required this.field,
+    required this.fieldLine,
+    required this.step,
+    required this.stepEdge,
+    required this.climbed,
+    required this.danger,
   });
 
   factory OnboardingCredentialTones.of(Brightness brightness) =>
@@ -63,6 +69,12 @@ class OnboardingCredentialTones {
     control: AppColors.surfaceSheet,
     controlIcon: const Color(0xFFD5D5DA),
     disabledText: const Color(0xFF8E8E98),
+    field: const Color(0xFF111114),
+    fieldLine: const Color(0x1AFFFFFF),
+    step: const Color(0xFF29292F),
+    stepEdge: const Color(0xFF55555F),
+    climbed: const Color(0xFF55240C),
+    danger: AppColors.live,
   );
 
   static final _light = OnboardingCredentialTones._(
@@ -99,6 +111,12 @@ class OnboardingCredentialTones {
     control: const Color(0xFFEBE6DE),
     controlIcon: AppColors.onSurfaceLight,
     disabledText: AppColors.onSurfaceMutedLight,
+    field: AppColors.white,
+    fieldLine: const Color(0x1F000000),
+    step: const Color(0xFFEAE4DA),
+    stepEdge: const Color(0xFFA79F92),
+    climbed: const Color(0xFFFFD2B5),
+    danger: AppColors.liveLight,
   );
 
   final CredentialPalette palette;
@@ -117,7 +135,7 @@ class OnboardingCredentialTones {
   final List<Color> band;
   final Color shadow;
 
-  /// O clarão atrás da peça e o véu que o apaga no passo 1.
+  /// O clarão atrás da peça e o véu que o apaga nos passos.
   final Color glow;
   final Color veil;
 
@@ -128,4 +146,15 @@ class OnboardingCredentialTones {
   final Color control;
   final Color controlIcon;
   final Color disabledText;
+
+  /// Os campos do passo 3 e o fundo da escada do passo 2.
+  final Color field;
+  final Color fieldLine;
+
+  /// O degrau, a quina dele e o degrau já alcançado.
+  final Color step;
+  final Color stepEdge;
+  final Color climbed;
+
+  final Color danger;
 }

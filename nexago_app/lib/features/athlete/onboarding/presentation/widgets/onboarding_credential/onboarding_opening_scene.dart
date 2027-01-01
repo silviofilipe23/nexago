@@ -23,7 +23,10 @@ class OnboardingOpeningScene extends StatelessWidget {
     required this.layout,
     required this.face,
     required this.welcome,
-    required this.step,
+    required this.steps,
+    required this.profilePanel,
+    required this.isGone,
+    required this.discButton,
     required this.onDragged,
     required this.onRelease,
     required this.onSignOut,
@@ -33,14 +36,27 @@ class OnboardingOpeningScene extends StatelessWidget {
   final OnboardingCredentialLayout layout;
   final OnboardingCredentialFace face;
   final Widget welcome;
-  final Widget step;
+
+  /// O painel de cada passo.
+  final Map<OnboardingOpeningStage, Widget> steps;
+
+  /// Onde fica o passo 3, já descontado o teclado.
+  final Rect profilePanel;
+
+  /// A credencial já saiu daqui, por cima da troca de tela.
+  final bool isGone;
+
+  /// O toque na foto, no passo 3.
+  final Widget discButton;
   final VoidCallback onDragged;
   final void Function({required bool cancelled}) onRelease;
   final VoidCallback onSignOut;
 
   OnboardingCredentialMotion get _motion => controller.motion;
 
-  bool get _isStep => _motion.stage == OnboardingOpeningStage.primarySport;
+  bool get _isStep => _motion.stage != OnboardingOpeningStage.welcome;
+
+  bool get _isProfile => _motion.stage == OnboardingOpeningStage.profile;
 
   @override
   Widget build(BuildContext context) {
@@ -59,20 +75,32 @@ class OnboardingOpeningScene extends StatelessWidget {
         ),
         Positioned.fromRect(rect: layout.footer, child: _welcome()),
         Positioned.fromRect(rect: layout.pullHint, child: _pullMessage()),
-        Positioned.fromRect(rect: layout.panel, child: _step()),
-        IgnorePointer(
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: OnboardingCredentialPainter(
-                controller: controller,
-                layout: layout,
-                face: face,
+        for (final MapEntry(key: stage, value: step) in steps.entries)
+          Positioned.fromRect(
+            rect: stage == OnboardingOpeningStage.profile
+                ? profilePanel
+                : layout.panel,
+            child: _faded(
+              isLive: () => _motion.stage == stage,
+              opacity: () => _motion.shown(stage),
+              child: step,
+            ),
+          ),
+        if (!isGone)
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: OnboardingCredentialPainter(
+                  controller: controller,
+                  layout: layout,
+                  face: face,
+                ),
               ),
             ),
           ),
-        ),
         if (!layout.isSideBySide) _topShade(padding.top),
         _handle(),
+        if (_isProfile) discButton,
         Positioned(
           top: math.max(padding.top, 12),
           right: padding.right + 16,
@@ -119,13 +147,6 @@ class OnboardingOpeningScene extends StatelessWidget {
                 (1 - _motion.travelUnit) +
             _motion.travelUnit * 40,
         child: welcome,
-      );
-
-  Widget _step() => _faded(
-        isLive: () => _isStep,
-        // Quem volta vê o passo sair; quem entra o vê chegar item a item.
-        opacity: () => _isStep ? 1 : credentialUnit(_motion.travelUnit * 3 - 2),
-        child: step,
       );
 
   Widget _signOut() => _faded(
@@ -193,7 +214,7 @@ class OnboardingOpeningScene extends StatelessWidget {
   Widget _handle() => ListenableBuilder(
         listenable: controller,
         builder: (_, child) => Positioned.fromRect(
-          rect: layout.rectOf(_isStep ? layout.step : layout.welcome),
+          rect: _handleRect(),
           child: child ?? const SizedBox.shrink(),
         ),
         child: OnboardingCredentialHandle(
@@ -203,4 +224,14 @@ class OnboardingOpeningScene extends StatelessWidget {
           onRelease: onRelease,
         ),
       );
+
+  Rect _handleRect() {
+    if (!_isStep) return layout.rectOf(layout.welcome);
+    if (!_isProfile) return layout.rectOf(layout.step);
+    final tuck = _motion.tuck;
+    return layout.rectOf(
+      layout.seatAt(1, reveal: 1, tuck: tuck),
+      height: layout.shapeAt(1, tuck).height,
+    );
+  }
 }

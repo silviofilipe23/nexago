@@ -132,6 +132,45 @@ void main() {
     expect([motion.cut(_sport), motion.written, motion.chad], [1, 0, null]);
   });
 
+  group('passos', () {
+    test('entre dois passos o que sai se apaga antes de o outro ficar', () {
+      final motion = OnboardingCredentialMotion(stage: _step);
+      _run(motion, 1000);
+      motion.goTo(OnboardingOpeningStage.level);
+      expect(motion.shown(_step), 1);
+      _run(motion, 200);
+      expect(motion.shown(_step), 0);
+      expect(motion.shown(OnboardingOpeningStage.level), 1);
+      expect(motion.travel, 1);
+    });
+
+    test('só o passo 3 mostra foto e nome, e puxar volta de qualquer um', () {
+      for (final stage in OnboardingOpeningStage.values.skip(1)) {
+        final motion = OnboardingCredentialMotion(stage: stage);
+        final isProfile = stage == OnboardingOpeningStage.profile;
+        expect(motion.reveal, isProfile ? 1 : 0);
+        motion
+          ..grab()
+          ..drag(0, 90);
+        expect(motion.release(), OnboardingCredentialRelease.goBack);
+      }
+    });
+
+    test('ao concluir fura o perfil, abre a peça e só então a leva', () {
+      final motion =
+          OnboardingCredentialMotion(stage: OnboardingOpeningStage.profile)
+            ..tuck = 1;
+      expect(motion.tuck, 1);
+      motion.leave();
+      _run(motion, 600);
+      expect(motion.cut(OnboardingCredentialField.profile), 1);
+      expect(motion.tuck, closeTo(0, 0.01));
+      expect(motion.exit, 0);
+      _run(motion, 400);
+      expect(motion.exit, 1);
+    });
+  });
+
   test('com "reduzir movimento" tudo vai direto ao lugar', () {
     final motion = OnboardingCredentialMotion(still: true)..advance(16);
     expect(motion.isResting, isTrue);

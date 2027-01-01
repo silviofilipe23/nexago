@@ -17,8 +17,10 @@ import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/athlete/onboarding/data/twin_account_check_service.dart';
 import 'package:nexago_app/features/athlete/onboarding/domain/athlete_onboarding_providers.dart';
+import 'package:nexago_app/features/athlete/onboarding/domain/onboarding_credential_motion.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/athlete_onboarding_opening_page.dart';
 import 'package:nexago_app/features/athlete/onboarding/presentation/steps/athlete_onboarding_profile_step.dart';
-import 'package:nexago_app/features/auth/widgets/auth_form_widgets.dart';
+import 'package:nexago_app/features/athlete/onboarding/presentation/widgets/onboarding_credential/onboarding_opening_controls.dart';
 
 /// "Concluir cadastro" é uma cadeia de rede (foto → papel → perfil). Em campo
 /// o atleta ficava "processando" sem limite e, ao tentar de novo, a foto subia
@@ -71,7 +73,7 @@ class _FakeProfileRepository extends AthleteProfileRepository {
   }
 }
 
-/// PNG 1×1 transparente: o `CircleAvatar` da tela decodifica os bytes, e um
+/// PNG 1×1 transparente: o disco da credencial decodifica os bytes, e um
 /// blob inválido viraria erro de imagem reportado no teste.
 Uint8List _pngBytes() => Uint8List.fromList(const [
       0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
@@ -117,7 +119,12 @@ Future<_Harness> _pumpFilledProfileStep(
   final router = GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const AthleteOnboardingProfileStep()),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const AthleteOnboardingOpeningPage(
+          stage: OnboardingOpeningStage.profile,
+        ),
+      ),
       GoRoute(path: '/discover', builder: (_, _) => const Text('DESCOBRIR')),
     ],
   );
@@ -167,10 +174,10 @@ Future<void> _tapConcluir(WidgetTester tester) async {
 }
 
 bool _primaryEnabled(WidgetTester tester) {
-  final button = tester.widget<AuthContinueButton>(
-    find.byType(AuthContinueButton),
+  final button = tester.widget<OnboardingPrimaryButton>(
+    find.byType(OnboardingPrimaryButton),
   );
-  return !button.loading && button.onPressed != null;
+  return !button.isBusy && button.onPressed != null;
 }
 
 void main() {

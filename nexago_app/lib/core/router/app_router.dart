@@ -530,7 +530,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.authLoading,
         name: AppRouteNames.authLoading,
-        builder: (context, state) => const AuthLoadingPage(),
+        pageBuilder: (context, state) => AuthLoadingPage.page(state.pageKey),
       ),
       GoRoute(
         path: AppRoutes.roleSelection,

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
@@ -12,6 +10,7 @@ import '../../../../../auth/presentation/widgets/auth_loading_credential/credent
 import '../../../domain/onboarding_credential_motion.dart';
 import '../../../domain/onboarding_credential_shape.dart';
 import 'onboarding_credential_identity.dart';
+import 'onboarding_credential_plastic.dart';
 import 'onboarding_credential_text.dart';
 import 'onboarding_credential_tones.dart';
 
@@ -24,6 +23,9 @@ class OnboardingCredentialFace {
   final OnboardingCredentialContent content;
   final OnboardingCredentialTones tones;
   final OnboardingCredentialText text;
+
+  late final OnboardingCredentialPlastic _plastic =
+      OnboardingCredentialPlastic(tones);
 
   late final OnboardingCredentialIdentity _identity =
       OnboardingCredentialIdentity(
@@ -38,10 +40,6 @@ class OnboardingCredentialFace {
   static final Rect _bounds = Offset.zero & OnboardingCredentialCard.size;
   static const Rect _slot = Rect.fromLTWH(126, 16, 60, 12);
 
-  /// A espessura é uma pilha de lâminas: casca, miolo, casca.
-  static const int _sheets = 8;
-  static const double _sheetGap = 1.9;
-
   Path? _outline;
   List<double>? _outlineKey;
 
@@ -54,54 +52,16 @@ class OnboardingCredentialFace {
     required double identityOpacity,
     required double badge,
   }) {
-    final tilt = motion.tilt;
-    final body = Rect.fromLTWH(0, 0, _bounds.width, shape.height);
     final outline = _outlineFor(motion, shape);
-    _paintEdge(canvas, outline);
-    canvas.drawPath(
-      outline,
-      Paint()
-        ..shader = LinearGradient(
-          colors: tones.face,
-          stops: const [0, 0.42, 1],
-          begin: Alignment.topLeft,
-          end: const Alignment(0.4, 1),
-        ).createShader(body),
+    _plastic.paintBody(
+      canvas,
+      outline: outline,
+      height: shape.height,
+      slot: _slotAt(shape, dy: 1.5),
+      slotOpen: shape.slot,
+      film: Rect.fromLTWH(78, 148 - 128 * shape.reveal, 328, 328),
+      turn: motion.tilt.y,
     );
-    canvas
-      ..save()
-      ..clipPath(outline);
-    _paintFilm(canvas, tilt.y, shape.reveal);
-    canvas
-      ..drawLine(
-        const Offset(28, 1.2),
-        const Offset(284, 1.2),
-        Paint()
-          ..strokeWidth = 1.4
-          ..color = tones.topLight,
-      )
-      ..drawRRect(
-        _slotAt(shape, dy: 1.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 * shape.slot
-          ..color = tones.palette.slotLip.withValues(
-            alpha: tones.palette.slotLip.a * shape.slot,
-          ),
-      )
-      ..restore()
-      ..drawPath(
-        outline,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..shader = LinearGradient(
-            colors: tones.rim,
-            stops: const [0, 0.35, 1],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomCenter,
-          ).createShader(body),
-      );
     if (shape.mark > 0) {
       canvas.drawPath(
         nexaMarkPath(
@@ -117,11 +77,12 @@ class OnboardingCredentialFace {
     }
     _paintPunches(canvas, motion, shape);
     // Embaixo do texto: no tema claro a luz por cima apagaria o nome.
-    canvas
-      ..save()
-      ..clipPath(outline);
-    _paintLight(canvas, motion);
-    canvas.restore();
+    _plastic.paintLight(
+      canvas,
+      outline: outline,
+      tilt: motion.tilt,
+      light: motion.light,
+    );
     _identity
       ..paintFull(
         canvas,
@@ -197,47 +158,6 @@ class OnboardingCredentialFace {
     if (field == OnboardingCredentialField.account) return 1;
     if (!content.isFilled(field)) return 0;
     return 0.4 + 0.6 * (motion.cut(field) ?? 1);
-  }
-
-  void _paintEdge(Canvas canvas, Path outline) {
-    for (var sheet = _sheets; sheet > 0; sheet--) {
-      final isShell = sheet == 1 || sheet == _sheets;
-      canvas
-        ..save()
-        ..transform(
-          Matrix4.translationValues(0, 0, -_sheetGap * sheet).storage,
-        )
-        ..drawPath(
-          outline,
-          Paint()..color = isShell ? tones.palette.shell : AppColors.brand,
-        )
-        ..restore();
-    }
-  }
-
-  /// O N vazado de película, que acende conforme a peça vira.
-  void _paintFilm(Canvas canvas, double turn, double reveal) {
-    final box = Rect.fromLTWH(78, 148 - 128 * reveal, 328, 328);
-    final mark = nexaMarkPath(box);
-    final slide = (-(turn + 17) * 11 - 60) * box.width / 400;
-    Shader shader(List<Color> colors, List<double> stops) => LinearGradient(
-          colors: colors,
-          stops: stops,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(box.translate(slide, slide));
-    canvas
-      ..drawPath(
-        mark,
-        Paint()..shader = shader(tones.film, const [0, 0.4, 0.5, 0.6, 1]),
-      )
-      ..drawPath(
-        mark,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3
-          ..shader = shader(tones.filmLine, const [0, 0.38, 0.5, 0.62, 1]),
-      );
   }
 
   void _paintPunches(
@@ -401,37 +321,4 @@ class OnboardingCredentialFace {
       ..cubicTo(38, 3.2, 71, 4.8, 104, 3.7)
       ..cubicTo(137, 2.6, 158, 4.5, 181, 3.8),
   };
-
-  /// A luz que anda pela peça quando ela vira ou o dedo passa.
-  void _paintLight(Canvas canvas, OnboardingCredentialMotion motion) {
-    final tilt = motion.tilt;
-    final light = motion.light;
-    final center = Offset(
-      156 - tilt.y * 9 - 246 + light.x,
-      120 + tilt.x * 8 - 90 + light.y,
-    );
-    final spot = Rect.fromCircle(center: center, radius: 300);
-    canvas.drawRect(
-      _bounds,
-      Paint()
-        ..shader = RadialGradient(
-          colors: tones.sheen,
-          stops: const [0, 0.45, 1],
-        ).createShader(spot),
-    );
-    const band = Rect.fromLTWH(-37, -380, 74, 760);
-    canvas
-      ..save()
-      ..translate(77 - (tilt.y + 17) * 11 + 60, 220)
-      ..rotate(24 * math.pi / 180)
-      ..drawRect(
-        band,
-        Paint()
-          ..shader = LinearGradient(
-            colors: tones.band,
-            stops: const [0, 0.45, 0.7, 1],
-          ).createShader(band),
-      )
-      ..restore();
-  }
 }

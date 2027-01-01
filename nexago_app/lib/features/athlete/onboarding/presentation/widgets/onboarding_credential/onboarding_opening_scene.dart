@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../../auth/domain/credential_motion.dart';
+import '../../../../../auth/presentation/widgets/credential/credential_fade.dart';
 import '../../../domain/onboarding_credential_layout.dart';
 import '../../../domain/onboarding_credential_motion.dart';
 import 'onboarding_credential_controller.dart';
@@ -110,30 +111,17 @@ class OnboardingOpeningScene extends StatelessWidget {
     );
   }
 
-  /// [opacity] a cada quadro; em zero o filho sai da árvore, e só recebe toque
-  /// na tela dele.
   Widget _faded({
     required double Function() opacity,
     required bool Function() isLive,
     double Function()? drop,
     required Widget child,
   }) =>
-      ListenableBuilder(
-        listenable: controller,
-        builder: (_, child) {
-          final shown = opacity();
-          if (shown < 0.02) return const SizedBox.shrink();
-          return IgnorePointer(
-            ignoring: !isLive(),
-            child: ExcludeSemantics(
-              excluding: !isLive(),
-              child: Transform.translate(
-                offset: Offset(0, drop?.call() ?? 0),
-                child: Opacity(opacity: shown, child: child),
-              ),
-            ),
-          );
-        },
+      CredentialFade(
+        controller: controller,
+        opacity: opacity,
+        isLive: isLive,
+        drop: drop,
         child: child,
       );
 

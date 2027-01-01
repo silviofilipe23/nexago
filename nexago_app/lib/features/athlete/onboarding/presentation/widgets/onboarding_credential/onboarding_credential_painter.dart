@@ -8,6 +8,7 @@ import '../../../domain/onboarding_credential_motion.dart';
 import '../../../domain/onboarding_credential_shape.dart';
 import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_face.dart';
+import 'onboarding_credential_plastic.dart';
 import 'onboarding_lanyard_painter.dart';
 
 /// A credencial pendurada na tela inteira. Repinta com o relógio, sem
@@ -23,16 +24,8 @@ class OnboardingCredentialPainter extends CustomPainter {
   final OnboardingCredentialLayout layout;
   final OnboardingCredentialFace face;
 
-  /// Em volta de onde a peça balança, bem acima dela.
-  static const Offset _pivot = Offset(156, -420);
-
-  /// A fenda, por onde a peça vira.
-  static const Offset _hang = Offset(156, 22);
+  static const Offset _pivot = OnboardingLanyard.pivot;
   static const Offset _eye = Offset(156, 188);
-  static const double _eyeDistance = 1500;
-
-  /// Quanto o cordão desce ao entrar.
-  static const double _lanyardDrop = 430;
   static const double _lanyardTuck = 110;
   static const double _exitRoom = 90;
 
@@ -62,15 +55,15 @@ class OnboardingCredentialPainter extends CustomPainter {
       );
     // Como faixa ela fica rente ao fundo, e a sombra cairia no título do passo.
     // No passo 3 os campos passam por baixo e ela volta a ter alguma.
-    _paintShadow(
+    OnboardingCredentialPlastic(face.tones).paintShadow(
       canvas,
-      tilt,
-      1 - 0.8 * motion.travelUnit + 0.3 * motion.revealUnit,
-      shape.height,
+      tilt: tilt,
+      strength: 1 - 0.8 * motion.travelUnit + 0.3 * motion.revealUnit,
+      height: shape.height,
     );
 
     // Encolhida, a peça encosta no alto e o cordão some por trás do relógio.
-    final away = -_lanyardDrop * motion.lanyardAway -
+    final away = -OnboardingLanyard.drop * motion.lanyardAway -
         _lanyardTuck * shape.tuck * shape.reveal;
     canvas
       ..save()
@@ -82,9 +75,9 @@ class OnboardingCredentialPainter extends CustomPainter {
       ..transform(
         credentialTiltMatrix(
           tilt: tilt,
-          pivot: _hang,
+          pivot: OnboardingLanyard.hang,
           eye: _eye,
-          eyeDistance: _eyeDistance,
+          eyeDistance: OnboardingLanyard.eyeDistance,
         ).storage,
       );
     face.paint(
@@ -103,23 +96,6 @@ class OnboardingCredentialPainter extends CustomPainter {
     canvas.restore();
     _paintChad(canvas, motion, shape);
     canvas.restore();
-  }
-
-  void _paintShadow(
-    Canvas canvas,
-    ({double x, double y, double z}) tilt,
-    double strength,
-    double height,
-  ) {
-    final rect = Rect.fromLTRB(10, math.min(30, height * 0.3), 302, height + 26)
-        .shift(Offset(-tilt.y * 1.1, tilt.x * 1.2));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(60)),
-      Paint()
-        ..color = face.tones.shadow
-            .withValues(alpha: face.tones.shadow.a * strength)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26),
-    );
   }
 
   static const Cubic _fall = Cubic(0.45, 0.05, 0.9, 0.6);

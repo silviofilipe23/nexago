@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/theme/app_typography.dart';
+import '../../../../../auth/presentation/widgets/credential/credential_drag_message.dart';
 import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_tones.dart';
 import 'onboarding_opening_controls.dart';
@@ -225,52 +226,14 @@ class OnboardingPullMessage extends StatelessWidget {
   final bool isArmed;
   final OnboardingCredentialTones tones;
 
-  static const double _titleSize = 28;
-  static const double _titleLine = 34;
-  static const double _gap = 8;
-  static const double _bodySize = 16;
-  static const double _bodyLine = 22;
-
-  static double heightOf(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    return scaler.scale(onboardingTextSize(_titleSize)) *
-            _titleLine /
-            _titleSize +
-        _gap +
-        scaler.scale(onboardingTextSize(_bodySize)) * _bodyLine / _bodySize;
-  }
+  static double heightOf(BuildContext context) =>
+      CredentialDragMessage.heightOf(context);
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              children: [
-                Text(
-                  isArmed ? 'Solte para começar' : 'Puxe mais um pouco',
-                  style: AppTypography.soraRegular(
-                    fontSize: onboardingTextSize(_titleSize),
-                    height: _titleLine / _titleSize,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.9,
-                    color: isArmed ? tones.palette.text : tones.hintText,
-                  ),
-                ),
-                const SizedBox(height: _gap),
-                Text(
-                  'Primeiro, seu esporte principal.',
-                  style: AppTypography.ui(
-                    fontSize: onboardingTextSize(_bodySize),
-                    height: _bodyLine / _bodySize,
-                    color: tones.palette.textSoft,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => CredentialDragMessage(
+        title: isArmed ? 'Solte para começar' : 'Puxe mais um pouco',
+        body: 'Primeiro, seu esporte principal.',
+        isArmed: isArmed,
+        tones: tones,
       );
 }

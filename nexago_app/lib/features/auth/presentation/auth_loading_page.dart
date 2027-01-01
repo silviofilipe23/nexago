@@ -18,6 +18,7 @@ import '../domain/credential_identity.dart';
 import '../domain/credential_pose.dart';
 import '../domain/credential_progress.dart';
 import '../domain/post_login_bootstrap.dart';
+import 'widgets/auth_loading_credential/credential_arrival.dart';
 import 'widgets/auth_loading_credential/credential_clock.dart';
 import 'widgets/auth_loading_credential/credential_handoff.dart';
 import 'widgets/auth_loading_credential/credential_screen.dart';
@@ -27,6 +28,15 @@ import 'widgets/auth_loading_credential/credential_screen.dart';
 /// bootstrap concluir.
 class AuthLoadingPage extends ConsumerStatefulWidget {
   const AuthLoadingPage({super.key});
+
+  /// Entra com um fade: a credencial vem do login por cima da troca, e o que
+  /// muda por baixo é só o fundo.
+  static Page<void> page(LocalKey key) => CustomTransitionPage<void>(
+        key: key,
+        child: const AuthLoadingPage(),
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      );
 
   @override
   ConsumerState<AuthLoadingPage> createState() => _AuthLoadingPageState();
@@ -39,7 +49,13 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
   late CredentialIdentity _identity = CredentialIdentity(
     accountName: ref.read(authProvider).valueOrNull?.displayName,
   );
-  CredentialProgress _progress = const CredentialProgress();
+
+  /// A credencial do login ainda está vindo para cá: esta espera por ela
+  /// escondida, já aberta e com o relógio parado.
+  late bool _isArriving = CredentialArrival.inFlight.value;
+  late CredentialProgress _progress = CredentialProgress(
+    openedAt: _isArriving ? CredentialArrival.openedLongAgo : 0,
+  );
   Timer? _slowTimer;
   bool _running = false;
   bool _still = false;
@@ -62,7 +78,30 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+    if (_isArriving) CredentialArrival.inFlight.addListener(_onArrived);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _awaitArrival();
+      _open();
+    });
+  }
+
+  /// A peça só pousa com esta tela inteira à vista.
+  void _awaitArrival() {
+    if (!_isArriving || !mounted) return;
+    final entrance = ModalRoute.of(context)?.animation;
+    if (entrance == null || entrance.isCompleted) {
+      CredentialArrival.isAwaited = true;
+      return;
+    }
+    entrance.addStatusListener((status) {
+      if (mounted && status.isCompleted) CredentialArrival.isAwaited = true;
+    });
+  }
+
+  void _onArrived() {
+    if (!mounted || !_isArriving || CredentialArrival.inFlight.value) return;
+    setState(() => _isArriving = false);
+    if (!_still) _clock.run();
   }
 
   @override
@@ -71,7 +110,7 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
     _still = MediaQuery.disableAnimationsOf(context);
     if (_still) {
       _clock.stop();
-    } else if (_sessionSettled && !_progress.hasFailed) {
+    } else if (_sessionSettled && !_isArriving && !_progress.hasFailed) {
       _clock.run();
     }
   }
@@ -79,6 +118,8 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
   @override
   void dispose() {
     _slowTimer?.cancel();
+    CredentialArrival.inFlight.removeListener(_onArrived);
+    CredentialArrival.isAwaited = false;
     _clock.dispose();
     super.dispose();
   }
@@ -240,14 +281,15 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
                     label: _statusLabel,
                     child: const SizedBox.expand(),
                   ),
-                  CredentialScreen(
-                    clock: _clock,
-                    progress: _progress,
-                    identity: _identity,
-                    still: _still,
-                    onRetry: _retry,
-                    onSignOut: _signOut,
-                  ),
+                  if (!_isArriving)
+                    CredentialScreen(
+                      clock: _clock,
+                      progress: _progress,
+                      identity: _identity,
+                      still: _still,
+                      onRetry: _retry,
+                      onSignOut: _signOut,
+                    ),
                 ],
               ),
       ),

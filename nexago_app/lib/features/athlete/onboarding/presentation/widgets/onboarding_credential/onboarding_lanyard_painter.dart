@@ -7,6 +7,18 @@ import '../../../../../../core/theme/app_colors.dart';
 
 /// O cordão e a presilha, em pontos da peça: a borda de cima dela é y = 0.
 abstract final class OnboardingLanyard {
+  /// Em volta de onde a peça balança, bem acima dela.
+  static const Offset pivot = Offset(156, -420);
+
+  /// A fenda, por onde a peça vira.
+  static const Offset hang = Offset(156, 22);
+
+  /// De onde o olho vê a peça pendurada.
+  static const double eyeDistance = 1500;
+
+  /// Quanto o cordão desce ao entrar.
+  static const double drop = 430;
+
   static const double _middle = 156;
   static const double _knot = -36;
   static const double _length = 760;

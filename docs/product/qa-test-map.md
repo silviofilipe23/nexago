@@ -30,18 +30,26 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 ### Login (rota `/login`)
 **Objetivo:** validar entrada por e-mail/senha e o roteamento pós-login.
 **Pré-condições:** app deslogado; conta de teste com e-mail/senha já cadastrados.
+**A tela:** abre na capa, com a credencial em branco pendurada. "Entrar com e-mail" (ou puxar a credencial para baixo) abre os campos nela.
 
-- [ ] **AT-AUTH-01** — Preencher e-mail e senha válidos, tocar "Entrar" → **Esperado:** login OK; navega para seleção de papel (se multi-role) ou direto para `/discover`.
+- [ ] **AT-AUTH-01** — Abrir os campos, preencher e-mail e senha válidos, tocar "Entrar" → **Esperado:** login OK; a credencial sai do cordão, gira e vira a do carregamento sem salto; navega para seleção de papel (se multi-role) ou direto para `/discover`.
 - [ ] **AT-AUTH-02** — Deixar e-mail vazio e tocar "Entrar" → **Esperado:** erro no campo "Informe o e-mail", não navega.
 - [ ] **AT-AUTH-03** — Digitar e-mail sem formato válido (ex. "abc") → **Esperado:** erro "E-mail inválido".
 - [ ] **AT-AUTH-04** — Deixar senha vazia → **Esperado:** erro "Informe a senha".
 - [ ] **AT-AUTH-05** — E-mail não cadastrado → **Esperado:** erro no campo e-mail "Não encontramos uma conta com este e-mail."
-- [ ] **AT-AUTH-06** — Senha incorreta para e-mail válido → **Esperado:** erro no campo senha "Senha incorreta." (ou "Credenciais inválidas. Verifique e-mail e senha.").
+- [ ] **AT-AUTH-06** — Senha incorreta para e-mail válido → **Esperado:** a credencial balança que não; erro embaixo da senha "Senha incorreta." (ou "Credenciais inválidas. Verifique e-mail e senha."); a senha digitada **fica** e o foco volta para ela.
 - [ ] **AT-AUTH-07** — Após erro, digitar novamente em qualquer campo → **Esperado:** o erro daquele campo desaparece.
-- [ ] **AT-AUTH-08** — Tentar login sem conexão de rede → **Esperado:** snackbar "Falha de rede. Verifique sua conexão."
-- [ ] **AT-AUTH-09** — Errar a senha repetidas vezes seguidas → **Esperado:** "Muitas tentativas. Tente novamente mais tarde."
+- [ ] **AT-AUTH-08** — Tentar login sem conexão de rede → **Esperado:** "Falha de rede. Verifique sua conexão." na própria credencial, embaixo da senha (sem snackbar).
+- [ ] **AT-AUTH-09** — Errar a senha repetidas vezes seguidas → **Esperado:** "Muitas tentativas. Tente novamente mais tarde.", no mesmo lugar.
 - [ ] **AT-AUTH-10** — Tocar "Esqueceu a senha?" → **Esperado:** navega para `/forgot-password`.
-- [ ] **AT-AUTH-11** — Tocar "Criar conta" → **Esperado:** navega para `/register`.
+- [ ] **AT-AUTH-11** — Tocar "Criar conta" → **Esperado:** a credencial vira do avesso e navega para `/register`.
+- [ ] **AT-AUTH-11a** — Jogar a credencial de lado, para a esquerda e para a direita → **Esperado:** aparece "Solte para criar conta"; ao soltar, navega para `/register`. Arrasto curto não abre nada e a peça volta.
+- [ ] **AT-AUTH-11b** — Com os campos preenchidos, puxar a credencial para baixo e soltar → **Esperado:** envia o login, como o botão "Entrar". Em tela pequena, com o teclado aberto, o dedo na credencial rola.
+- [ ] **AT-AUTH-11c** — Com os campos abertos, usar o voltar do Android ou a seta → **Esperado:** volta para a capa da credencial, sem sair do login.
+- [ ] **AT-AUTH-11d** — Tocar "Entrar" várias vezes seguidas, e Entrar no teclado → **Esperado:** um envio só; "Entrando…" até a resposta.
+- [ ] **AT-AUTH-11e** — Com senha salva no aparelho, tocar num campo → **Esperado:** o sistema sugere e-mail e senha. Ao entrar com uma senha nova, o sistema oferece para salvar; com a senha recusada, não.
+- [ ] **AT-AUTH-11f** — Ligar "Reduzir movimento" e refazer AT-AUTH-01 e AT-AUTH-11 → **Esperado:** tudo direto ao estado final, sem queda, giro nem voo.
+- [ ] **AT-AUTH-11g** — Letra do sistema no máximo e aparelho pequeno → **Esperado:** nada cortado; "Entrar" e o recado de erro alcançáveis, rolando se precisar.
 
 ### Login social — Google/Apple (rota `/login`)
 **Objetivo:** validar entrada via provedores sociais, com atenção redobrada ao Apple Sign-In (P0 de lançamento).
@@ -49,6 +57,8 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 
 - [ ] **AT-AUTH-12** — Tocar "Continuar com Google" com conta válida → **Esperado:** login OK, segue fluxo pós-login normal.
 - [ ] **AT-AUTH-13** — Cancelar o fluxo do Google no meio (voltar/fechar popup) → **Esperado:** volta para a tela de login sem erro visível e sem loading travado.
+- [ ] **AT-AUTH-13a** — Falha no Google (ex.: sem rede) → **Esperado:** o recado toma o lugar da frase da capa ("Falha de rede…" ou "Não foi possível entrar com Google. Tente novamente."), sem snackbar nem texto em inglês.
+- [ ] **AT-AUTH-13b** — Com o Google em curso, tocar nos outros botões ou puxar a credencial → **Esperado:** nada acontece até ele voltar.
 - [ ] **AT-AUTH-14** — (iOS/macOS) Tocar "Continuar com Apple" com conta válida → **Esperado:** login OK.
 - [ ] **AT-AUTH-15** — (Android) Verificar a tela de login → **Esperado:** botão "Continuar com Apple" **não aparece** (só e-mail/senha e Google).
 - [ ] **AT-AUTH-16** — (iOS) Cancelar o Apple Sign-In no meio do fluxo → **Esperado:** volta para login sem erro nem loading travado (mesmo comportamento do Google).

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/theme/app_motion.dart';
 import '../../../../../../core/theme/app_typography.dart';
-import 'onboarding_credential_controller.dart';
 import 'onboarding_credential_tones.dart';
 
 /// O app reduz todo texto a 90% (`AppTextScaler`); aqui se escreve o tamanho do
@@ -214,7 +213,7 @@ class OnboardingEntrance extends StatelessWidget {
     required this.child,
   });
 
-  final OnboardingCredentialController controller;
+  final Listenable controller;
 
   /// De 0 (fora) a 1 (no lugar).
   final double Function() progress;
